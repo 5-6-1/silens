@@ -280,20 +280,13 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     }
     // hx's card takes the key printed on the row, so `Space b` picks "buffers" the way the card
     // says it does instead of closing it and sending `b` to the translator.
-    let typed = ctx.input_mut(|input| {
-        let mut typed = None;
-        input.events.retain(|event| match event {
-            egui::Event::Text(text) => match text.chars().next() {
-                Some(ch) if menu.rows.iter().any(|(key, _)| key.starts_with(ch)) => {
-                    typed = Some(ch);
-                    false
-                }
-                _ => true,
-            },
-            _ => true,
-        });
-        typed
+    let facts = crate::configure::input_facts::InputFacts::capture(ctx);
+    let printed = |ch: char| menu.rows.iter().any(|(key, _)| key.starts_with(ch));
+    let typed = facts.events().iter().find_map(|event| match event {
+        egui::Event::Text(text) => text.chars().next().filter(|ch| printed(*ch)),
+        _ => None,
     });
+    facts.retain(|event| !matches!(event, egui::Event::Text(text) if text.chars().next().is_some_and(printed)));
     if let Some(row) =
         typed.and_then(|ch| menu.rows.iter().position(|(key, _)| key.starts_with(ch)))
     {

@@ -171,7 +171,8 @@ impl App {
             let paused = sidebar
                 .typed
                 .is_some_and(|at| at.elapsed() >= std::time::Duration::from_millis(500));
-            query_changed = search_ui.input(|input| input.key_pressed(egui::Key::Enter)) || paused;
+            let facts = crate::configure::input_facts::InputFacts::capture(search_ui.ctx());
+            query_changed = facts.pressed(egui::Key::Enter) || paused;
             if paused {
                 sidebar.typed = None;
             }

@@ -132,15 +132,22 @@ impl Render for HexRender {
                 // A selection is only worth making if it can leave the window: `C-c` copies the
                 // chosen bytes the way the column it was dragged in spells them.
                 if let Some((from, to)) = selected {
-                    let asked = ui
-                        .input(|input| input.modifiers.command && input.key_pressed(egui::Key::C));
+                    let asked = {
+                        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+                        facts.modifiers().command && facts.pressed(egui::Key::C)
+                    };
                     if asked {
                         let len = ((to - from + 1).min(1 << 20)) as usize;
                         if let Ok(bytes) = source.read_range(from, len) {
                             ui.ctx().copy_text(spelled(self.spelling, &bytes));
                         }
-                        ui.input_mut(|input| {
-                            input.consume_key(egui::Modifiers::COMMAND, egui::Key::C);
+                        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+                        facts.retain(|event| {
+                            !matches!(
+                                event,
+                                egui::Event::Key { key: egui::Key::C, pressed: true, modifiers, .. }
+                                    if modifiers.matches_logically(egui::Modifiers::COMMAND)
+                            )
                         });
                     }
                 }

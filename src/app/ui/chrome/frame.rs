@@ -11,10 +11,8 @@ impl App {
     pub(crate) fn frame_body(&mut self, ui: &mut egui::Ui) {
         theme::begin_frame();
         // A stall is a gap between frames, so it is noted before anything else in the frame runs.
-        let (held, size) = ui.ctx().input(|input| {
-            let size = input.viewport().inner_rect.map_or(egui::Vec2::ZERO, |rect| rect.size());
-            (input.pointer.any_down(), size)
-        });
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        let (held, size) = (facts.pointer_any_down(), facts.viewport_size());
         self.stalls.note(held, crate::text::window_edges::resizing(), size);
         // The heartbeat asks a different question: while a resize keeps asking for frames, does
         // the UI thread keep reaching them, and does a second thread stay alive meanwhile?
@@ -57,8 +55,9 @@ impl App {
         // A pointer moving along an edge is about to start a drag: keep the loop warm so the first
         // resize lands on the frame the drag starts, not a quarter of a second in. A parked mouse
         // must not keep it awake, so this needs movement as well as proximity.
-        let pointer = ui.ctx().input(|input| input.pointer.hover_pos());
-        let moving = ui.ctx().input(|input| input.pointer.delta() != egui::Vec2::ZERO);
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        let pointer = facts.pointer_hover();
+        let moving = facts.pointer_delta() != egui::Vec2::ZERO;
         if moving
             && pointer
                 .is_some_and(|at| crate::text::window_edges::near_edge(at, ui.ctx().content_rect()))
@@ -108,7 +107,7 @@ impl App {
         let full = ctx.content_rect();
         ui.painter().rect_filled(full, 0.0, theme::band());
         // A message stays until the reader clicks; clearing on key release erased it at once.
-        if ctx.input(|input| input.pointer.any_pressed()) {
+        if crate::configure::input_facts::InputFacts::capture(&ctx).pointer_pressed() {
             self.notice = None;
         }
         // It also expires: a message from a command (or from a configuration switch) has no

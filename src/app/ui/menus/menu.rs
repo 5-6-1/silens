@@ -274,13 +274,13 @@ impl App {
         });
         // Open while in use; Escape, a click outside, or a pick closes it.
         self.show_config = if let Some(inner) = &popup {
-            let pointer =
-                ui.input(|input| input.pointer.interact_pos()).unwrap_or(egui::Pos2::ZERO);
+            let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+            let pointer = facts.pointer_interact_pos().unwrap_or(egui::Pos2::ZERO);
             let inside = inner.response.rect.union(button.rect).contains(pointer)
                 || ((sheet_was_open || self.lsp.sheet_open)
                     && self.lsp.sheet_rect.contains(pointer));
-            let escaped = ui.input(|input| input.key_pressed(egui::Key::Escape));
-            let clicked_out = ui.input(|input| input.pointer.any_click()) && !inside;
+            let escaped = facts.pressed(egui::Key::Escape);
+            let clicked_out = facts.pointer_any_click() && !inside;
             pick.is_none() && !escaped && !clicked_out
         } else {
             false

@@ -51,7 +51,7 @@ pub(crate) fn modal(
 ) -> Option<(std::ops::Range<usize>, String, String)> {
     let mut ask = asked.take()?;
     if ask.opened == 0.0 {
-        ask.opened = ctx.input(|input| input.time);
+        ask.opened = crate::configure::input_facts::InputFacts::capture(ctx).time();
     }
     {
         let mut replace = false;
@@ -64,7 +64,8 @@ pub(crate) fn modal(
             ));
         let response = area.show(ctx, |ui| {
             // Read the key before a single-line field can swallow it.
-            let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+            let enter = crate::configure::input_facts::InputFacts::capture(ui.ctx())
+                .pressed(egui::Key::Enter);
             let card = egui::Frame::new()
                 .fill(theme::surface(theme::Surface::High))
                 .stroke(egui::Stroke::new(1.0, theme::border()))
@@ -116,10 +117,11 @@ pub(crate) fn modal(
         if replace && !ask.url.trim().is_empty() {
             return Some((ask.span, ask.alt, ask.url));
         }
-        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
-        let now = ctx.input(|input| input.time);
+        let facts = crate::configure::input_facts::InputFacts::capture(ctx);
+        let escape = facts.pressed(egui::Key::Escape);
+        let now = facts.time();
         let outside = now > ask.opened + 0.1
-            && ctx.input(|input| input.pointer.any_click())
+            && facts.pointer_any_click()
             && !response.response.contains_pointer();
         if cancel || escape || outside {
             return None;

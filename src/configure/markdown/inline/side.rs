@@ -27,7 +27,7 @@ impl MarkdownRender {
         if let Some(mut ask) = ask {
             // The first call stamps when the card went up; the per-frame updates keep that stamp.
             if ask.opened == 0.0 {
-                ask.opened = ctx.input(|input| input.time);
+                ask.opened = crate::configure::input_facts::InputFacts::capture(ctx).time();
             }
             self.link_ask = Some(ask);
         } else {
@@ -55,7 +55,7 @@ pub(crate) fn ask(render: &MarkdownRender) -> Option<LinkAsk> {
 pub(crate) fn modal(ctx: &egui::Context, asked: &mut Option<LinkAsk>) -> Option<(String, String)> {
     let mut ask = asked.take()?;
     if ask.opened == 0.0 {
-        ask.opened = ctx.input(|input| input.time);
+        ask.opened = crate::configure::input_facts::InputFacts::capture(ctx).time();
     }
     let title = egui::RichText::new(i18n::t("side-link")).size(15.0);
         let mut insert = false;
@@ -67,7 +67,8 @@ pub(crate) fn modal(ctx: &egui::Context, asked: &mut Option<LinkAsk>) -> Option<
             .fixed_pos(centre(ctx));
         let response = area.show(ctx, |ui| {
             // Read the key before any widget can consume it: a single-line field swallows Enter.
-            let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+            let enter = crate::configure::input_facts::InputFacts::capture(ui.ctx())
+                .pressed(egui::Key::Enter);
             let card = egui::Frame::new()
                 .fill(theme::surface(theme::Surface::High))
                 .stroke(egui::Stroke::new(1.0, theme::border()))
@@ -121,10 +122,11 @@ pub(crate) fn modal(ctx: &egui::Context, asked: &mut Option<LinkAsk>) -> Option<
     if insert && !ask.url.trim().is_empty() {
         return Some((ask.text, ask.url));
     }
-        let escape = ctx.input(|input| input.key_pressed(egui::Key::Escape));
-        let now = ctx.input(|input| input.time);
+        let facts = crate::configure::input_facts::InputFacts::capture(ctx);
+        let escape = facts.pressed(egui::Key::Escape);
+        let now = facts.time();
         let clicked_outside = now > ask.opened + 0.1
-            && ctx.input(|input| input.pointer.any_click())
+            && facts.pointer_any_click()
             && !response.response.contains_pointer();
     if cancel || escape || clicked_outside {
         None

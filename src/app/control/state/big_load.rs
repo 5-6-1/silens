@@ -94,10 +94,8 @@ impl crate::App {
     fn start_the_oldest_ask(&mut self, ctx: &egui::Context) {
         // A key, not any event: the window being focused is an event too, and treating that as
         // "the reader is editing" made every huge file load itself the moment it opened.
-        let typed = ctx.input(|input| {
-            input.events.iter().any(|event| {
-                matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
-            })
+        let typed = crate::configure::input_facts::InputFacts::capture(ctx).any_event(|event| {
+            matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
         });
         let now = std::time::Instant::now();
         let mut asked = (0..self.tabs.len())
@@ -212,7 +210,7 @@ impl crate::App {
     pub(crate) fn load_spinner(&self, ui: &mut egui::Ui) {
         let size = egui::vec2(11.0, 11.0);
         let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-        let time = ui.ctx().input(|input| input.time);
+        let time = crate::configure::input_facts::InputFacts::capture(ui.ctx()).time();
         let start = time as f32 * 4.0;
         let centre = rect.center();
         let radius = 4.5;

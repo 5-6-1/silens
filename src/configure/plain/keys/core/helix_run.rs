@@ -6,6 +6,7 @@
 use super::doc::Doc;
 use super::helix::Mode;
 use super::helix_rest::Press;
+use crate::configure::input_facts::InputFacts;
 use crate::configure::plain::session::PlainSession;
 
 // The slots, the mode and the cards are looked up in `helix_state`; re-exported here so the rest
@@ -42,12 +43,13 @@ pub(crate) fn others(session: &PlainSession, doc: &Doc) -> Vec<super::helix::Ran
 /// Text events carry the characters (`h`, `d`, `3`); named keys only matter for Escape. Chords
 /// such as Ctrl+S never reach here — the action layer runs earlier and consumes them.
 pub(crate) fn keys(ctx: &egui::Context, session: &mut PlainSession, doc: &mut Doc) -> bool {
+    let input = InputFacts::capture(ctx);
     let mut changed = false;
     // One key press at a time: a frame can carry several when keys arrive faster than a repaint,
     // and a prefix has to own the key that follows it. Resolving them in one pass let the second
     // keystroke of `mi` or `gw` reach the translator as a command of its own.
     for pass in 0..64 {
-        changed |= keys_once(ctx, session, doc, pass == 0);
+        changed |= keys_once(ctx, &input, session, doc, pass == 0);
         if !super::helix_burst::pending(session) {
             break;
         }
@@ -56,7 +58,8 @@ pub(crate) fn keys(ctx: &egui::Context, session: &mut PlainSession, doc: &mut Do
 }
 
 fn keys_once(
-    ctx: &egui::Context, session: &mut PlainSession, doc: &mut Doc, first_pass: bool,
+    ctx: &egui::Context, input: &InputFacts<'_>, session: &mut PlainSession, doc: &mut Doc,
+    first_pass: bool,
 ) -> bool {
     if !enabled(session) {
         return false;
@@ -64,7 +67,7 @@ fn keys_once(
     // While inserting, the editor owns the keys; only Escape comes through.
     let inserting = current_mode(session) == Mode::Insert;
     let (chars, escape, enter, backspace) = if first_pass {
-        super::helix_burst::read_events(ctx, inserting)
+        super::helix_burst::read_events(input, inserting)
     } else {
         // The later passes work the bur: `burst` hands them one key press at a time.
         (Vec::new(), false, false, false)
@@ -76,7 +79,7 @@ fn keys_once(
     // `Ctrl-` and `Alt-` chords carry no text, so the translator's table cannot reach them.
     // They belong to the frame, not to a key press: a second pass must not fire them again.
     let chords = if first_pass {
-        super::helix_chords::read(ctx, inserting)
+        super::helix_chords::read(input, inserting)
     } else {
         super::helix_chords::Chords::default()
     };

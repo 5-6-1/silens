@@ -156,7 +156,8 @@ impl CodeRows {
         let frame = ui.ctx().cumulative_frame_nr();
         self.busy = Some(frame);
     }
-    let escape = focused && ui.input(|input| input.key_pressed(egui::Key::Escape));
+    let escape = focused
+        && crate::configure::input_facts::InputFacts::capture(ui.ctx()).pressed(egui::Key::Escape);
     let left = response.lost_focus();
     if escape {
         text = current.clone();

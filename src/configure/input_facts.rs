@@ -8,7 +8,7 @@
 
 use std::cell::RefCell;
 
-use egui::{Context, Event, ImeEvent, Key, Modifiers, Pos2};
+use egui::{Context, Event, Modifiers, Pos2, Vec2};
 
 /// What the input devices and focus state reported for one frame.
 pub(crate) struct InputFacts<'a> {
@@ -17,18 +17,77 @@ pub(crate) struct InputFacts<'a> {
     modifiers: Modifiers,
     pointer_pressed: bool,
     pointer_hover: Option<Pos2>,
+    pointer_any_click: bool,
+    pointer_primary_pressed: bool,
+    pointer_primary_down: bool,
+    pointer_primary_released: bool,
+    pointer_double_click: bool,
+    pointer_triple_click: bool,
+    pointer_press_origin: Option<Pos2>,
+    pointer_any_released: bool,
+    pointer_interact: Option<Pos2>,
+    pointer_latest: Option<Pos2>,
+    pointer_delta: Vec2,
+    pointer_any_down: bool,
+    scroll_delta: Vec2,
+    time: f64,
+    stable_dt: f32,
+    focused: bool,
+    max_texture_side: f32,
+    viewport_size: Vec2,
     text_edit_focused: bool,
     wants_keyboard: bool,
 }
 
 impl<'a> InputFacts<'a> {
     pub(crate) fn capture(ctx: &'a Context) -> Self {
-        let (events, modifiers, pointer_pressed, pointer_hover) = ctx.input(|input| {
+        let (
+            events,
+            modifiers,
+            pointer_pressed,
+            pointer_hover,
+            pointer_any_click,
+            pointer_primary_pressed,
+            pointer_primary_down,
+            pointer_primary_released,
+            pointer_double_click,
+            pointer_triple_click,
+            pointer_press_origin,
+            pointer_any_released,
+            pointer_interact,
+            pointer_latest,
+            pointer_delta,
+            pointer_any_down,
+            scroll_delta,
+            time,
+            stable_dt,
+            focused,
+            max_texture_side,
+            viewport_size,
+        ) = ctx.input(|input| {
             (
                 input.events.clone(),
                 input.modifiers,
                 input.pointer.any_pressed(),
                 input.pointer.hover_pos(),
+                input.pointer.any_click(),
+                input.pointer.primary_pressed(),
+                input.pointer.primary_down(),
+                input.pointer.button_released(egui::PointerButton::Primary),
+                input.pointer.button_double_clicked(egui::PointerButton::Primary),
+                input.pointer.button_triple_clicked(egui::PointerButton::Primary),
+                input.pointer.press_origin(),
+                input.pointer.any_released(),
+                input.pointer.interact_pos(),
+                input.pointer.latest_pos(),
+                input.pointer.delta(),
+                input.pointer.any_down(),
+                input.smooth_scroll_delta,
+                input.time,
+                input.stable_dt,
+                input.focused,
+                input.max_texture_side as f32,
+                input.viewport().inner_rect.map_or(Vec2::ZERO, |rect| rect.size()),
             )
         });
         Self {
@@ -37,6 +96,24 @@ impl<'a> InputFacts<'a> {
             modifiers,
             pointer_pressed,
             pointer_hover,
+            pointer_any_click,
+            pointer_primary_pressed,
+            pointer_primary_down,
+            pointer_primary_released,
+            pointer_double_click,
+            pointer_triple_click,
+            pointer_press_origin,
+            pointer_any_released,
+            pointer_interact,
+            pointer_latest,
+            pointer_delta,
+            pointer_any_down,
+            scroll_delta,
+            time,
+            stable_dt,
+            focused,
+            max_texture_side,
+            viewport_size,
             text_edit_focused: ctx.text_edit_focused(),
             wants_keyboard: ctx.egui_wants_keyboard_input(),
         }
@@ -59,6 +136,96 @@ impl<'a> InputFacts<'a> {
         self.pointer_hover
     }
 
+    /// Whether a click landed on any button this frame.
+    pub(crate) fn pointer_any_click(&self) -> bool {
+        self.pointer_any_click
+    }
+
+    /// Whether the primary pointer button went down this frame.
+    pub(crate) fn pointer_primary_pressed(&self) -> bool {
+        self.pointer_primary_pressed
+    }
+
+    /// Whether the primary pointer button is held down.
+    pub(crate) fn pointer_primary_down(&self) -> bool {
+        self.pointer_primary_down
+    }
+
+    /// Whether the primary pointer button was released this frame.
+    pub(crate) fn pointer_primary_released(&self) -> bool {
+        self.pointer_primary_released
+    }
+
+    /// Whether the primary pointer button was double-clicked this frame.
+    pub(crate) fn pointer_double_click(&self) -> bool {
+        self.pointer_double_click
+    }
+
+    /// Whether the primary pointer button was triple-clicked this frame.
+    pub(crate) fn pointer_triple_click(&self) -> bool {
+        self.pointer_triple_click
+    }
+
+    /// Where the pointer button went down, when a press is in flight.
+    pub(crate) fn pointer_press_origin(&self) -> Option<Pos2> {
+        self.pointer_press_origin
+    }
+
+    /// Whether any pointer button was released this frame.
+    pub(crate) fn pointer_any_released(&self) -> bool {
+        self.pointer_any_released
+    }
+
+    /// Where the pointer interacted this frame, when it did.
+    pub(crate) fn pointer_interact_pos(&self) -> Option<Pos2> {
+        self.pointer_interact
+    }
+
+    /// Where the pointer was last seen.
+    pub(crate) fn pointer_latest_pos(&self) -> Option<Pos2> {
+        self.pointer_latest
+    }
+
+    /// How far the pointer moved since the last frame.
+    pub(crate) fn pointer_delta(&self) -> Vec2 {
+        self.pointer_delta
+    }
+
+    /// Whether any pointer button is held down.
+    pub(crate) fn pointer_any_down(&self) -> bool {
+        self.pointer_any_down
+    }
+
+    /// The wheel's smooth scroll for this frame.
+    pub(crate) fn scroll_delta(&self) -> Vec2 {
+        self.scroll_delta
+    }
+
+    /// The frame's wall-clock time.
+    pub(crate) fn time(&self) -> f64 {
+        self.time
+    }
+
+    /// The stable frame delta, clamped by egui.
+    pub(crate) fn stable_dt(&self) -> f32 {
+        self.stable_dt
+    }
+
+    /// Whether the window holds keyboard focus.
+    pub(crate) fn focused(&self) -> bool {
+        self.focused
+    }
+
+    /// The largest texture side this renderer accepts.
+    pub(crate) fn max_texture_side(&self) -> f32 {
+        self.max_texture_side
+    }
+
+    /// The viewport's inner size, when it reported one.
+    pub(crate) fn viewport_size(&self) -> Vec2 {
+        self.viewport_size
+    }
+
     pub(crate) fn text_edit_focused(&self) -> bool {
         self.text_edit_focused
     }
@@ -67,142 +234,10 @@ impl<'a> InputFacts<'a> {
     pub(crate) fn wants_keyboard(&self) -> bool {
         self.wants_keyboard
     }
-
-    /// Whether a key press arrived this frame, matching egui's `key_pressed`.
-    pub(crate) fn pressed(&self, key: Key) -> bool {
-        self.events.borrow().iter().any(|event| {
-            matches!(event, Event::Key { key: pressed_key, pressed: true, .. } if *pressed_key == key)
-        })
-    }
-
-    pub(crate) fn any_event(&self, matches: impl FnMut(&Event) -> bool) -> bool {
-        self.events.borrow().iter().any(matches)
-    }
-
-    /// Whether Helix insert mode sent its Ctrl-x completion chord as a cut event.
-    pub(crate) fn has_cut(&self) -> bool {
-        self.any_event(|event| matches!(event, Event::Cut))
-    }
-
-    /// Whether a text field would have received typed text this frame.
-    pub(crate) fn has_typed(&self) -> bool {
-        self.any_event(|event| {
-            matches!(event, Event::Text(_) | Event::Paste(_) | Event::Ime(ImeEvent::Commit(_)))
-        })
-    }
-
-    /// Drop the events a document could act on: keys, text, paste, cut.
-    pub(crate) fn swallow_editing(&self) {
-        self.retain(|event| {
-            !matches!(event, Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Cut)
-        });
-    }
-
-    /// Drop everything a live rename field would act on, IME included.
-    pub(crate) fn swallow_rename(&self) {
-        self.retain(|event| {
-            !matches!(
-                event,
-                Event::Key { .. } | Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_)
-            )
-        });
-    }
-
-    /// Drop everything an active snippet placeholder would act on.
-    pub(crate) fn swallow_snippet(&self) {
-        self.retain(|event| {
-            !matches!(
-                event,
-                Event::Key { .. }
-                    | Event::Text(_)
-                    | Event::Paste(_)
-                    | Event::Cut
-                    | Event::Copy
-                    | Event::Ime(_)
-            )
-        });
-    }
-
-    /// Drop the keys and text a non-editable page cannot take, answering whether any arrived.
-    pub(crate) fn swallow_read_only_typing(&self) -> bool {
-        let before = self.events.borrow().len();
-        self.retain(|event| {
-            let typed = match event {
-                Event::Text(text) => !text.is_empty(),
-                Event::Paste(_) | Event::Cut => true,
-                Event::Key { key, .. } => {
-                    matches!(key, Key::Backspace | Key::Delete | Key::Enter | Key::Tab)
-                }
-                _ => false,
-            };
-            !typed
-        });
-        self.events.borrow().len() != before
-    }
-
-    /// Drop the cut event Helix insert mode sends as its completion chord.
-    pub(crate) fn drop_cut(&self) {
-        self.retain(|event| !matches!(event, Event::Cut));
-    }
-
-    /// Drop every press of `key`, whatever chord it was part of.
-    pub(crate) fn drop_pressed_key(&self, key: Key) {
-        self.retain(|event| {
-            !matches!(event, Event::Key { key: pressed, pressed: true, .. } if *pressed == key)
-        });
-    }
-
-    /// Consume one key chord the language layer claimed, as egui's `consume_key` would.
-    pub(crate) fn consume(&self, key: Key) {
-        let modifiers = self.ctx.input(|input| input.modifiers);
-        self.events.borrow_mut().retain(|event| !claimed_press(event, modifiers, key));
-        self.ctx.input_mut(|input| {
-            input.consume_key(modifiers, key);
-        });
-    }
-
-    /// Take one formatting chord and the character it would have typed out of the frame.
-    ///
-    /// Returns whether the chord was there. The typed character is found after the key press has
-    /// been consumed, the same way the formatting layer always removed it.
-    pub(crate) fn consume_chord(&self, modifiers: Modifiers, key: Key) -> bool {
-        let Some(typed) = self.ctx.input_mut(|input| {
-            if !input.consume_key(modifiers, key) {
-                return None;
-            }
-            let typed = input.events.iter().find_map(|event| match event {
-                Event::Text(text) if text.eq_ignore_ascii_case(key.name()) => Some(text.clone()),
-                _ => None,
-            });
-            if let Some(typed) = &typed {
-                input.events.retain(|event| !matches!(event, Event::Text(text) if text == typed));
-            }
-            Some(typed)
-        }) else {
-            return false;
-        };
-        self.retain(|event| {
-            !claimed_press(event, modifiers, key)
-                && !matches!(event, Event::Text(text) if typed.as_deref() == Some(text.as_str()))
-        });
-        true
-    }
-
-    /// Drop the events `keep` refuses from both the context and the retained snapshot.
-    pub(crate) fn retain(&self, keep: impl Fn(&Event) -> bool) {
-        self.events.borrow_mut().retain(|event| keep(event));
-        self.ctx.input_mut(|input| input.events.retain(|event| keep(event)));
-    }
 }
 
-/// Whether `event` is the key press egui's `consume_key` would claim for `modifiers` + `key`.
-fn claimed_press(event: &Event, modifiers: Modifiers, key: Key) -> bool {
-    matches!(
-        event,
-        Event::Key { key: pressed, modifiers: event_modifiers, pressed: true, .. }
-            if *pressed == key && event_modifiers.matches_logically(modifiers)
-    )
-}
+#[path = "input_facts_claims.rs"]
+mod claims;
 
 #[cfg(test)]
 #[path = "input_facts_tests.rs"]

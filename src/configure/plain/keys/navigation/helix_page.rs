@@ -6,6 +6,7 @@
 //! counts document rows, which only differs on a wrapped line.
 
 use super::doc::Doc;
+use crate::configure::input_facts::InputFacts;
 
 /// Rows one of the four chords moves: a page, or half of it, never zero.
 fn distance(page: usize, half: bool) -> usize {
@@ -23,18 +24,17 @@ fn target(doc: &Doc, rows: usize, down: bool) -> usize {
 /// Whether the chord this frame carries moves the caret, and by how far.
 ///
 /// `page` is the number of rows the view shows; `C-b`/`C-f` take all of them, `C-u`/`C-d` half.
-pub(crate) fn keys(ui: &egui::Ui, doc: &mut Doc, page: usize) -> bool {
-    let chord = ui.input(|input| {
-        input.events.iter().find_map(|event| match event {
-            egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.ctrl => match key {
-                egui::Key::B => Some((false, false)),
-                egui::Key::F => Some((false, true)),
-                egui::Key::U => Some((true, false)),
-                egui::Key::D => Some((true, true)),
-                _ => None,
-            },
+pub(crate) fn keys(input: &InputFacts<'_>, doc: &mut Doc, page: usize) -> bool {
+    let events = input.events();
+    let chord = events.iter().find_map(|event| match event {
+        egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.ctrl => match key {
+            egui::Key::B => Some((false, false)),
+            egui::Key::F => Some((false, true)),
+            egui::Key::U => Some((true, false)),
+            egui::Key::D => Some((true, true)),
             _ => None,
-        })
+        },
+        _ => None,
     });
     let Some((half, down)) = chord else {
         return false;

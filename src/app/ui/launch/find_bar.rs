@@ -94,13 +94,14 @@ impl App {
                         query.request_focus();
                         self.find.focus_query = false;
                     }
+                    let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
                     // ↑/↓ walk the queries already run — the muscle memory every editor
                     // installs.
                     if query.has_focus() {
                         for (key, step) in
                             [(egui::Key::ArrowUp, -1isize), (egui::Key::ArrowDown, 1)]
                         {
-                            if ui.input(|input| input.key_pressed(key))
+                            if facts.pressed(key)
                                 && let Some((at, text)) = super::find_regex::walk(
                                     &self.find.history,
                                     self.find.history_at,
@@ -121,7 +122,7 @@ impl App {
                         // Do not search on every keystroke: one search per pause.
                         self.find.pending = Some(std::time::Instant::now());
                     }
-                    if query.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                    if query.has_focus() && facts.pressed(egui::Key::Enter) {
                         // Enter means "look everywhere", not just the first few MB.
                         self.find.deep = true;
                         self.find.current = 0;

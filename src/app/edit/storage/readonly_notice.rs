@@ -93,10 +93,10 @@ impl App {
             });
         // A click anywhere, or a key press, is the reader saying "seen it". Pointer *movement*
         // must not count: a moving mouse would dismiss the notice before it was ever read.
-        let clicked = ui.input(|input| input.pointer.any_click());
-        let keyed = ui.input(|input| {
-            input.events.iter().any(|event| matches!(event, egui::Event::Key { pressed: true, .. }))
-        });
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        let clicked = facts.pointer_any_click();
+        let keyed =
+            facts.any_event(|event| matches!(event, egui::Event::Key { pressed: true, .. }));
         if clicked || keyed {
             self.chip = None;
         }

@@ -133,7 +133,8 @@ impl Render for MarkdownRender {
 
         // The outline takes the left margin, the way a preview does it: the shape of the document
         // is visible without opening anything, and a click jumps to the heading.
-        let look_ahead = ui.input(|input| input.smooth_scroll_delta.y);
+        let look_ahead =
+            crate::configure::input_facts::InputFacts::capture(ui.ctx()).scroll_delta().y;
         let current = self
             .nav
             .chapter(offset - look_ahead)

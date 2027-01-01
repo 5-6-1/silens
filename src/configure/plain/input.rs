@@ -2,6 +2,7 @@
 
 use super::doc::{Doc, TextEdit};
 use super::{auto_indent, auto_pair, multi};
+use crate::configure::input_facts::InputFacts;
 use crate::configure::plain::keys::{
     helix, helix_insert, helix_insert_keys, helix_macro, helix_page, helix_run,
 };
@@ -32,11 +33,11 @@ pub(crate) use super::ime;
 ///
 /// Copying is allowed everywhere — the render side is for reading — but cut and paste
 /// change the document, so they obey `editable`.
-pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
+pub(crate) fn clipboard(input: &InputFacts<'_>, doc: &mut Doc, editable: bool) -> bool {
     let mut changed = false;
     let mut copy: Option<String> = None;
     let mut cut = false;
-    for event in ui.input(|input| input.events.clone()) {
+    for event in input.events().iter() {
         match event {
             egui::Event::Copy => copy = doc.selected_text(),
             egui::Event::Cut => {
@@ -45,14 +46,14 @@ pub(crate) fn clipboard(ui: &egui::Ui, doc: &mut Doc, editable: bool) -> bool {
             }
             egui::Event::Paste(text) if editable => {
                 let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
-                let _ = doc.commit_current(&[TextEdit::new(from, to, &text)]);
+                let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
                 changed = true;
             }
             _ => {}
         }
     }
     if let Some(text) = copy {
-        ui.ctx().copy_text(text);
+        input.copy_text(text);
         if cut {
             if let Some((from, to)) = doc.selection() {
                 let _ = doc.commit_current(&[TextEdit::new(from, to, "")]);
@@ -68,10 +69,11 @@ pub(crate) fn keyboard(
     ui: &egui::Ui, session: &mut super::session::PlainSession, doc: &mut Doc, row_h: f32,
     block_enter: bool, editable: bool, indent: Option<&str>,
 ) -> bool {
+    let input = InputFacts::capture(ui.ctx());
     let mut changed = false;
-    let (texts, keys, modifiers, page) = ui.input(|input| {
-        let texts: Vec<String> = input
-            .events
+    let (texts, keys, modifiers) = {
+        let events = input.events();
+        let texts: Vec<String> = events
             .iter()
             .filter_map(|event| match event {
                 egui::Event::Text(text) => Some(text.clone()),
@@ -80,21 +82,20 @@ pub(crate) fn keyboard(
             .collect();
         // Each key carries the modifiers it was pressed with: a test's `RawInput` has no
         // `ModifiersChanged` event, and the chord table has to read the chord off the key itself.
-        let keys: Vec<(egui::Key, egui::Modifiers)> = input
-            .events
+        let keys: Vec<(egui::Key, egui::Modifiers)> = events
             .iter()
             .filter_map(|event| match event {
                 egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
                 _ => None,
             })
             .collect();
-        let page = (ui.max_rect().height() / row_h).floor().max(1.0) as usize;
-        (texts, keys, input.modifiers, page)
-    });
+        (texts, keys, input.modifiers())
+    };
+    let page = (ui.max_rect().height() / row_h).floor().max(1.0) as usize;
 
     // Escape folds the ordinary table's extra cursors back into one. Nothing else in that table
     // asks for Escape, and hx reads its own.
-    if !multi::extras(doc).is_empty() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if !multi::extras(doc).is_empty() && input.pressed(egui::Key::Escape) {
         multi::clear(doc);
     }
     // Decide before feeding (the key that switches to inserting must not also be typed): in
@@ -104,7 +105,7 @@ pub(crate) fn keyboard(
         changed |= helix_run::keys(ui.ctx(), session, doc);
         if normal {
             // hx's `C-b`/`C-f` page the cursor, `C-u`/`C-d` half a page.
-            changed |= helix_page::keys(ui, doc, page);
+            changed |= helix_page::keys(&input, doc, page);
             return changed;
         }
     }
@@ -113,8 +114,7 @@ pub(crate) fn keyboard(
     // platform's plain text event carries the same characters again.
     let ime_owns_text = doc.ime_owns_text();
     // A paste already carries its characters; the platform's text event repeats them.
-    let pasted =
-        ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Paste(_))));
+    let pasted = input.any_event(|event| matches!(event, egui::Event::Paste(_)));
     let gate = super::text_gate::text_gate(modifiers.command, ime_owns_text, pasted);
     for text in texts {
         if gate.skips() {
@@ -146,7 +146,7 @@ pub(crate) fn keyboard(
         }
     }
 
-    changed |= clipboard(ui, doc, editable);
+    changed |= clipboard(&input, doc, editable);
     // No `doc.text()` in a logging path: it copies the whole document, which on a mapped 500 MB
     // file cost ~900 ms every frame — the measurement was measuring itself.
     let (line, column) = doc.line_col(doc.caret());
@@ -273,8 +273,9 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
     let context = egui::Context::default();
     let input = egui::RawInput { events: vec![egui::Event::Copy], ..Default::default() };
     let mut copied = false;
-    let frame =
-        crate::test_frame::run(&context, input, |ui| copied = clipboard(ui, &mut doc, false));
+    let frame = crate::test_frame::run(&context, input, |ui| {
+        copied = clipboard(&InputFacts::capture(ui.ctx()), &mut doc, false);
+    });
     assert!(!copied, "copy is not a change");
     let to_clipboard = frame.platform_output.commands.iter().find_map(|command| match command {
         egui::OutputCommand::CopyText(text) => Some(text.clone()),
@@ -288,7 +289,9 @@ fn a_read_only_viewer_copies_but_does_not_paste() {
     let input =
         egui::RawInput { events: vec![egui::Event::Paste("xyz".to_owned())], ..Default::default() };
     let mut changed = false;
-    let _ = crate::test_frame::run(&context, input, |ui| changed = clipboard(ui, &mut doc, false));
+    let _ = crate::test_frame::run(&context, input, |ui| {
+        changed = clipboard(&InputFacts::capture(ui.ctx()), &mut doc, false);
+    });
     assert!(!changed, "a read-only viewer ignores a paste");
     assert!(!doc.slice(0, doc.len()).contains("xyz"), "the text is untouched");
 }

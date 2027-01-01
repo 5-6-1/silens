@@ -7,20 +7,26 @@ pub(super) fn pair_rows(rows: &[(&str, &str)]) -> Vec<(String, String)> {
 
 /// Removes the keys `pick` claims from this frame and folds them into one number.
 pub(super) fn take_keys(ctx: &egui::Context, pick: impl Fn(egui::Key) -> Option<i32>) -> i32 {
-    ctx.input_mut(|input| {
-        let mut sum = 0;
-        input.events.retain(|event| match event {
-            egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
-                match pick(*key) {
-                    Some(value) => {
+    let facts = crate::configure::input_facts::InputFacts::capture(ctx);
+    let mut sum = 0;
+    {
+        let events = facts.events();
+        for event in events.iter() {
+            match event {
+                egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
+                    if let Some(value) = pick(*key) {
                         sum += value;
-                        false
                     }
-                    None => true,
                 }
+                _ => {}
             }
-            _ => true,
-        });
-        sum
-    })
+        }
+    }
+    facts.retain(|event| match event {
+        egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
+            pick(*key).is_none()
+        }
+        _ => true,
+    });
+    sum
 }

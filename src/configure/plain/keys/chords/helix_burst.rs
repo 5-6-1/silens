@@ -8,6 +8,7 @@
 //! ``mi[`` and `gw as` behaving the same at any typing speed.
 use egui::Context;
 
+use crate::configure::input_facts::InputFacts;
 use crate::configure::plain::session::PlainSession;
 
 /// The key presses of a frame that have not been resolved yet, with the named-key flags that belong
@@ -54,37 +55,38 @@ pub(crate) fn next(
 }
 
 /// The characters and named keys of this frame's events.
-pub(crate) fn read_events(ctx: &Context, inserting: bool) -> (Vec<char>, bool, bool, bool) {
-    ctx.input(|input| {
-        let mut chars = Vec::new();
-        let mut escape = false;
-        let mut enter = false;
-        let mut backspace = false;
-        for event in &input.events {
-            match event {
-                // A chord is not a character. Holding Alt on a real keyboard delivers `Key::Period`
-                // (which `helix_chords` reads as `Alt-.`) *and* a `Text(".")` event, so the plain
-                // character path typed a `.` on top of the repeat — which is why `Alt-.` looked
-                // exactly like `.`. Ctrl chords are rewritten by the platform before they get here,
-                // so only Alt has to be filtered.
-                egui::Event::Text(text) if !inserting && !input.modifiers.alt => {
-                    chars.extend(text.chars());
-                }
-                // Escape is read while inserting too: it is the one key that leaves insert mode,
-                // and gating it on `!inserting` is why Escape used to do nothing there.
-                egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
-                    egui::Key::Escape if !modifiers.command => escape = true,
-                    // The prompt takes these two; a command never starts with them, so reading
-                    // them here cannot steal a key from the translator.
-                    egui::Key::Enter if !inserting => enter = true,
-                    egui::Key::Backspace if !inserting => backspace = true,
-                    _ => {}
-                },
-                _ => {}
+pub(crate) fn read_events(
+    input: &InputFacts<'_>, inserting: bool,
+) -> (Vec<char>, bool, bool, bool) {
+    let mut chars = Vec::new();
+    let mut escape = false;
+    let mut enter = false;
+    let mut backspace = false;
+    let events = input.events();
+    for event in events.iter() {
+        match event {
+            // A chord is not a character. Holding Alt on a real keyboard delivers `Key::Period`
+            // (which `helix_chords` reads as `Alt-.`) *and* a `Text(".")` event, so the plain
+            // character path typed a `.` on top of the repeat — which is why `Alt-.` looked
+            // exactly like `.`. Ctrl chords are rewritten by the platform before they get here,
+            // so only Alt has to be filtered.
+            egui::Event::Text(text) if !inserting && !input.modifiers().alt => {
+                chars.extend(text.chars());
             }
+            // Escape is read while inserting too: it is the one key that leaves insert mode,
+            // and gating it on `!inserting` is why Escape used to do nothing there.
+            egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
+                egui::Key::Escape if !modifiers.command => escape = true,
+                // The prompt takes these two; a command never starts with them, so reading
+                // them here cannot steal a key from the translator.
+                egui::Key::Enter if !inserting => enter = true,
+                egui::Key::Backspace if !inserting => backspace = true,
+                _ => {}
+            },
+            _ => {}
         }
-        (chars, escape, enter, backspace)
-    })
+    }
+    (chars, escape, enter, backspace)
 }
 
 #[cfg(test)]

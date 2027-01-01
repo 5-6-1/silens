@@ -137,14 +137,13 @@ impl App {
                         field.request_focus();
                     }
                 }
-                let moves = ui.input(|input| {
-                    (
-                        input.key_pressed(egui::Key::ArrowDown),
-                        input.key_pressed(egui::Key::ArrowUp),
-                        input.key_pressed(egui::Key::Enter),
-                        input.key_pressed(egui::Key::Escape),
-                    )
-                });
+                let facts = InputFacts::capture(ui.ctx());
+                let moves = (
+                    facts.pressed(egui::Key::ArrowDown),
+                    facts.pressed(egui::Key::ArrowUp),
+                    facts.pressed(egui::Key::Enter),
+                    facts.pressed(egui::Key::Escape),
+                );
                 if moves.0 && !hits.is_empty() {
                     quick.selected = (quick.selected + 1).min(hits.len() - 1);
                 }
@@ -216,13 +215,11 @@ impl App {
         // alone — whatever is behind has to receive it. The window's own rect is the test, because
         // `any_click` alone would also fire for a row pick or a caret placed in the query.
         if let Some(window) = window {
-            let outside = ctx.input(|input| {
-                input.pointer.any_click()
-                    && input
-                        .pointer
-                        .interact_pos()
-                        .is_some_and(|pos| !window.response.rect.contains(pos))
-            });
+            let facts = InputFacts::capture(ctx);
+            let outside = facts.pointer_any_click()
+                && facts
+                    .pointer_interact_pos()
+                    .is_some_and(|pos| !window.response.rect.contains(pos));
             close |= outside;
         }
         if let Some(path) = open_this {

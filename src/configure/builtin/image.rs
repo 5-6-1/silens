@@ -125,9 +125,10 @@ impl ImageRender {
             self.drawn_at = zoom;
             if response.hovered() {
                 // Ctrl+wheel zooms, single wheel scrolls: the convention on every image viewer.
-                let wheel = ui.input(|input| {
-                    if input.modifiers.command { input.smooth_scroll_delta.y } else { 0.0 }
-                });
+                let wheel = {
+                    let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+                    if facts.modifiers().command { facts.scroll_delta().y } else { 0.0 }
+                };
                 if wheel.abs() > 0.5 {
                     let step = if wheel > 0.0 { Zoom::In } else { Zoom::Out };
                     view.commands.push(Command::Zoom(step));

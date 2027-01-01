@@ -4,6 +4,7 @@
 //! are read straight off the key events and handed to the piece that acts on them.
 
 use super::helix::Step;
+use crate::configure::input_facts::InputFacts;
 
 /// What this frame's key events asked for.
 #[derive(Default)]
@@ -40,90 +41,89 @@ impl Chords {
 }
 
 /// Read this frame's chords. While inserting, the editor owns the keys and none of these run.
-pub(crate) fn read(ctx: &egui::Context, inserting: bool) -> Chords {
+pub(crate) fn read(input: &InputFacts<'_>, inserting: bool) -> Chords {
     let mut chords = Chords::default();
     if inserting {
         return chords;
     }
-    ctx.input(|input| {
-        for event in &input.events {
-            // The platform turns `Ctrl-x` and `Ctrl-c` into clipboard events before any code sees
-            // a key: egui-winit's `is_cut_command` wants Ctrl with *no* shift, so a plain `Ctrl-x`
-            // arrives as `Event::Cut` and never as `Key::X`. That is why the chord looked dead
-            // while `Ctrl-Shift-X` worked, and what hx means by the two chords is what runs here.
-            match event {
-                egui::Event::Cut => {
-                    chords.bump = Some(-1);
-                    continue;
-                }
-                egui::Event::Copy => {
-                    chords.comment = true;
-                    continue;
-                }
-                _ => {}
-            }
-            let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
+    let events = input.events();
+    for event in events.iter() {
+        // The platform turns `Ctrl-x` and `Ctrl-c` into clipboard events before any code sees
+        // a key: egui-winit's `is_cut_command` wants Ctrl with *no* shift, so a plain `Ctrl-x`
+        // arrives as `Event::Cut` and never as `Key::X`. That is why the chord looked dead
+        // while `Ctrl-Shift-X` worked, and what hx means by the two chords is what runs here.
+        match event {
+            egui::Event::Cut => {
+                chords.bump = Some(-1);
                 continue;
-            };
-            match key {
-                egui::Key::A if modifiers.ctrl => chords.bump = Some(1),
-                egui::Key::X if modifiers.ctrl => chords.bump = Some(-1),
-                // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
-                egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
-                egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
-                // `C-s` in normal mode is hx's `save_selection`: it pushes where the selection
-                // is, so `C-o` can come back to it. Saving is hx's `:w`, on no chord at all.
-                egui::Key::S if modifiers.ctrl => chords.save_selection = true,
-                // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
-                // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)
-                egui::Key::C if modifiers.ctrl => chords.comment = true,
-                // `Alt-.` is hx's `repeat_last_motion`.
-                egui::Key::Period if modifiers.alt => chords.repeat = true,
-                // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
-                egui::Key::K if modifiers.alt => chords.drop_matching = true,
-                // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
-                egui::Key::S if modifiers.alt => chords.split_newline = true,
-                egui::Key::Semicolon if modifiers.alt => chords.step = Some(Step::FlipSelections),
-                egui::Key::Colon if modifiers.alt => chords.step = Some(Step::ForwardSelections),
-                egui::Key::Comma if modifiers.alt => chords.step = Some(Step::RemovePrimary),
-                // `Alt-_` is `Alt-Shift-Minus` on a US layout, and egui keeps the shift apart.
-                egui::Key::Minus if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::MergeConsecutive);
-                }
-                egui::Key::Minus if modifiers.alt => chords.step = Some(Step::MergeSelections),
-                // `Alt-x` is `shrink_to_line_bounds`; `Alt-J` joins the lines of a selection.
-                egui::Key::X if modifiers.alt => chords.step = Some(Step::ShrinkToLineBounds),
-                egui::Key::J if modifiers.alt => chords.step = Some(Step::JoinSelections),
-                // `Alt-u` / `Alt-U` are hx's `earlier` / `later`: the history walk, which keeps
-                // the change the undo stack would have dropped reachable on the way back.
-                egui::Key::U if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::Later);
-                }
-                egui::Key::U if modifiers.alt => chords.step = Some(Step::Earlier),
-                // `` Alt-` `` is `switch_to_uppercase`.
-                egui::Key::Backtick if modifiers.alt => chords.step = Some(Step::UpperCase),
-                // `Alt-d` / `Alt-c` are the no-yank pair; `Alt-C` copies onto the line above.
-                egui::Key::D if modifiers.alt => chords.step = Some(Step::DeleteNoyank),
-                egui::Key::C if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::CopyOnPrevLine { count: 1 });
-                }
-                egui::Key::C if modifiers.alt => chords.step = Some(Step::ChangeNoyank),
-                // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.
-                egui::Key::Num8 if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::SearchSelection);
-                }
-                // `Alt-(` and `Alt-)` are `Alt-Shift-9` and `Alt-Shift-0` on a US layout; egui
-                // has no paren key of its own, and hx spells the pair backward and forward.
-                egui::Key::Num9 if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::RotateForward);
-                }
-                egui::Key::Num0 if modifiers.alt && modifiers.shift => {
-                    chords.step = Some(Step::RotateBackward);
-                }
-                _ => {}
             }
+            egui::Event::Copy => {
+                chords.comment = true;
+                continue;
+            }
+            _ => {}
         }
-    });
+        let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
+            continue;
+        };
+        match key {
+            egui::Key::A if modifiers.ctrl => chords.bump = Some(1),
+            egui::Key::X if modifiers.ctrl => chords.bump = Some(-1),
+            // hx's jumplist: `C-o` is `jump_backward`, `C-i` (and `tab`) `jump_forward`.
+            egui::Key::O if modifiers.ctrl => chords.jump = Some(false),
+            egui::Key::I if modifiers.ctrl => chords.jump = Some(true),
+            // `C-s` in normal mode is hx's `save_selection`: it pushes where the selection
+            // is, so `C-o` can come back to it. Saving is hx's `:w`, on no chord at all.
+            egui::Key::S if modifiers.ctrl => chords.save_selection = true,
+            // hx's `C-c` is `toggle_comments`. (`A-c` is `change_selection_noyank` in normal
+            // mode; hx only spells `toggle_line_comments` on `A-c` inside select mode.)
+            egui::Key::C if modifiers.ctrl => chords.comment = true,
+            // `Alt-.` is hx's `repeat_last_motion`.
+            egui::Key::Period if modifiers.alt => chords.repeat = true,
+            // `Alt-K` is hx's `remove_selections`, the `K` prompt the other way.
+            egui::Key::K if modifiers.alt => chords.drop_matching = true,
+            // `Alt-s` is hx's `split_selection_on_newline`: one selection per line.
+            egui::Key::S if modifiers.alt => chords.split_newline = true,
+            egui::Key::Semicolon if modifiers.alt => chords.step = Some(Step::FlipSelections),
+            egui::Key::Colon if modifiers.alt => chords.step = Some(Step::ForwardSelections),
+            egui::Key::Comma if modifiers.alt => chords.step = Some(Step::RemovePrimary),
+            // `Alt-_` is `Alt-Shift-Minus` on a US layout, and egui keeps the shift apart.
+            egui::Key::Minus if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::MergeConsecutive);
+            }
+            egui::Key::Minus if modifiers.alt => chords.step = Some(Step::MergeSelections),
+            // `Alt-x` is `shrink_to_line_bounds`; `Alt-J` joins the lines of a selection.
+            egui::Key::X if modifiers.alt => chords.step = Some(Step::ShrinkToLineBounds),
+            egui::Key::J if modifiers.alt => chords.step = Some(Step::JoinSelections),
+            // `Alt-u` / `Alt-U` are hx's `earlier` / `later`: the history walk, which keeps
+            // the change the undo stack would have dropped reachable on the way back.
+            egui::Key::U if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::Later);
+            }
+            egui::Key::U if modifiers.alt => chords.step = Some(Step::Earlier),
+            // `` Alt-` `` is `switch_to_uppercase`.
+            egui::Key::Backtick if modifiers.alt => chords.step = Some(Step::UpperCase),
+            // `Alt-d` / `Alt-c` are the no-yank pair; `Alt-C` copies onto the line above.
+            egui::Key::D if modifiers.alt => chords.step = Some(Step::DeleteNoyank),
+            egui::Key::C if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::CopyOnPrevLine { count: 1 });
+            }
+            egui::Key::C if modifiers.alt => chords.step = Some(Step::ChangeNoyank),
+            // `Alt-*` is `Alt-Shift-8` on a US layout, and egui has no `Asterisk` key.
+            egui::Key::Num8 if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::SearchSelection);
+            }
+            // `Alt-(` and `Alt-)` are `Alt-Shift-9` and `Alt-Shift-0` on a US layout; egui
+            // has no paren key of its own, and hx spells the pair backward and forward.
+            egui::Key::Num9 if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::RotateForward);
+            }
+            egui::Key::Num0 if modifiers.alt && modifiers.shift => {
+                chords.step = Some(Step::RotateBackward);
+            }
+            _ => {}
+        }
+    }
     chords
 }
 

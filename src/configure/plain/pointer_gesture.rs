@@ -5,6 +5,7 @@
 pub(crate) struct PointerFrame {
     pub(crate) command: bool,
     pub(crate) pressed: bool,
+    pub(crate) released: bool,
     pub(crate) primary_down: bool,
     pub(crate) clicked: bool,
     pub(crate) double_clicked: bool,
@@ -25,6 +26,7 @@ pub(crate) enum PointerGesture {
     RightClick,
     NavigationProbe,
     Cancel,
+    Release,
 }
 
 /// Classify a frame without reading any ambient state.
@@ -53,6 +55,9 @@ pub(crate) fn classify(frame: PointerFrame) -> PointerGesture {
     }
     if frame.requested && !frame.primary_down && !frame.pressed {
         return PointerGesture::Cancel;
+    }
+    if frame.released && !frame.primary_down {
+        return PointerGesture::Release;
     }
     if frame.primary_down {
         return PointerGesture::PrimaryPress;
@@ -143,5 +148,13 @@ mod tests {
             ..PointerFrame::default()
         };
         assert_eq!(classify(frame), PointerGesture::PrimaryPress);
+    }
+
+    #[test]
+    fn a_released_button_without_a_probe_is_a_release() {
+        let frame = PointerFrame { released: true, ..PointerFrame::default() };
+        assert_eq!(classify(frame), PointerGesture::Release);
+        let probe = PointerFrame { released: true, requested: true, ..PointerFrame::default() };
+        assert_eq!(classify(probe), PointerGesture::Cancel);
     }
 }

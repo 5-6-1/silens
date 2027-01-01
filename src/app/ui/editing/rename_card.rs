@@ -57,8 +57,8 @@ pub(super) fn rename_field(
         TextEdit::store_state(ui.ctx(), id, state);
         *fresh = false;
     }
-    let (enter, escape) =
-        ui.ctx().input(|input| (input.key_pressed(Key::Enter), input.key_pressed(Key::Escape)));
+    let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+    let (enter, escape) = (facts.pressed(Key::Enter), facts.pressed(Key::Escape));
     let focused = response.has_focus() || response.lost_focus();
     let outcome = if escape && focused {
         RenameOutcome::Cancel
@@ -72,7 +72,7 @@ pub(super) fn rename_field(
     }
     // The field has already applied these to its own text and cursor. Leave nothing for the
     // document (or the window shortcut table) to apply a second time.
-    ui.ctx().input_mut(|input| input.events.retain(|event| !is_typing(event)));
+    facts.retain(|event| !is_typing(event));
     outcome
 }
 

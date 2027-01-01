@@ -154,8 +154,9 @@ pub(crate) fn show(ctx: &egui::Context, session: &mut PlainSession) {
     let Some(mut picker) = read(session) else {
         return;
     };
+    let facts = crate::configure::input_facts::InputFacts::capture(ctx);
     let shown = picker.shown();
-    if ctx.input(|input| input.key_pressed(egui::Key::ArrowDown)) {
+    if facts.pressed(egui::Key::ArrowDown) {
         picker.chosen = (picker.chosen + 1).min(shown.len().saturating_sub(1));
         write(session, Some(picker));
     }
@@ -163,7 +164,7 @@ pub(crate) fn show(ctx: &egui::Context, session: &mut PlainSession) {
         return;
     };
     let shown = picker.shown();
-    if ctx.input(|input| input.key_pressed(egui::Key::ArrowUp)) {
+    if facts.pressed(egui::Key::ArrowUp) {
         let mut up = picker;
         up.chosen = up.chosen.saturating_sub(1);
         write(session, Some(up));

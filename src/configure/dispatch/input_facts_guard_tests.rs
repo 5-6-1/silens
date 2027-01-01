@@ -6,12 +6,18 @@
 fn language_input_layers_read_the_shared_input_facts() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let facts = std::fs::read_to_string(root.join("src/configure/input_facts.rs")).unwrap();
+    let claims = std::fs::read_to_string(root.join("src/configure/input_facts_claims.rs")).unwrap();
     assert!(facts.contains("pub(crate) struct InputFacts"), "InputFacts lives in configure");
     assert!(facts.contains("pub(crate) fn capture("), "InputFacts is captured once per frame");
     assert!(
         facts.contains("events: RefCell<Vec<Event>>")
-            && facts.contains("pub(crate) fn retain(&self, keep: impl Fn(&Event) -> bool)"),
+            && claims.contains("pub(crate) fn retain(&self, mut keep: impl FnMut(&Event) -> bool)"),
         "the retained snapshot follows every claim the facts apply to the context"
+    );
+    assert!(
+        claims.contains("pub(crate) fn consume(&self, key: Key)")
+            && claims.contains("pub(crate) fn swallow_editing(&self)"),
+        "every event claim lives in the shared facts"
     );
     assert!(
         facts.contains("pub(crate) fn wants_keyboard(&self)"),
@@ -120,4 +126,65 @@ fn language_input_layers_read_the_shared_input_facts() {
         controls.contains("input.modifiers().command && input.pressed(egui::Key::S)"),
         "the settings save chord asks the facts, not egui"
     );
+}
+
+/// P0-11: outside the shared facts and the two event-injection seams, no production file asks
+/// egui for raw input. The only exceptions are OS viewport facts and dropped files, which are
+/// platform state rather than the frame's gestures.
+#[test]
+fn raw_input_is_read_only_in_the_shared_facts_and_platform_layers() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut sources = Vec::new();
+    for dir in ["src/app", "src/configure", "src/lsp"] {
+        collect_rust(&root.join(dir), &mut sources);
+    }
+    assert!(sources.len() > 100, "the scan reads the real source tree");
+    let mut scanned = 0;
+    for path in sources {
+        let relative = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if name.ends_with("_tests.rs") || name == "tests.rs" || relative.contains("/tests/") {
+            continue;
+        }
+        if relative == "src/configure/input_facts.rs"
+            || relative == "src/configure/input_facts_claims.rs"
+            || relative == "src/app/control/protocol/control_keys.rs"
+            || relative == "src/app/ui/menus/actions.rs"
+        {
+            continue;
+        }
+        scanned += 1;
+        let source = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = source.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            if !line.contains(".input(|") && !line.contains(".input_mut(|") {
+                continue;
+            }
+            let window = lines[index..(index + 4).min(lines.len())].join("\n");
+            let platform = window.contains("viewport()")
+                || window.contains("raw.hovered_files")
+                || window.contains("raw.dropped_files");
+            assert!(
+                platform,
+                "{relative}:{} reads raw egui input; use InputFacts instead",
+                index + 1
+            );
+        }
+        assert!(
+            !source.contains("ctx.text_edit_focused("),
+            "{relative} reads egui focus directly; use InputFacts instead"
+        );
+    }
+    assert!(scanned > 50, "the scan checked production files, not just tests");
+}
+
+fn collect_rust(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            collect_rust(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            out.push(path);
+        }
+    }
 }

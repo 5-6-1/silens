@@ -28,22 +28,18 @@ impl Page {
         &mut self, ui: &egui::Ui, page: egui::Rect, shown: &str, commands: &mut Vec<Command>,
         rows: &super::flow_code_row::CodeRows,
     ) {
-        let (pressed, released, double, triple, shift, point, down, press) = ui.input(|input| {
-            let pointer = &input.pointer;
-            (
-                pointer.button_pressed(egui::PointerButton::Primary),
-                pointer.button_released(egui::PointerButton::Primary),
-                pointer.button_double_clicked(egui::PointerButton::Primary),
-                pointer.button_triple_clicked(egui::PointerButton::Primary),
-                input.modifiers.shift,
-                pointer.interact_pos(),
-                pointer.any_down(),
-                // Where the button went down, not where the finger is now: a press and a move can
-                // arrive in the same frame, and then the anchor would land on the character the
-                // reader dragged onto rather than the one they started from.
-                pointer.press_origin(),
-            )
-        });
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        let pressed = facts.pointer_primary_pressed();
+        let released = facts.pointer_primary_released();
+        let double = facts.pointer_double_click();
+        let triple = facts.pointer_triple_click();
+        let shift = facts.modifiers().shift;
+        let point = facts.pointer_interact_pos();
+        let down = facts.pointer_any_down();
+        // Where the button went down, not where the finger is now: a press and a move can
+        // arrive in the same frame, and then the anchor would land on the character the
+        // reader dragged onto rather than the one they started from.
+        let press = facts.pointer_press_origin();
         let Some(point) = point else {
             self.dragging &= !released;
             return;
@@ -135,22 +131,20 @@ impl Page {
         &mut self, ui: &egui::Ui, shown: &str, caret: usize,
         commands: &mut Vec<crate::configure::Command>,
     ) {
-        let (left, right, up, down, home, end, page_up, page_down, all, shift) =
-            ui.input(|input| {
-                let held = |key| input.key_pressed(key);
-                (
-                    held(egui::Key::ArrowLeft),
-                    held(egui::Key::ArrowRight),
-                    held(egui::Key::ArrowUp),
-                    held(egui::Key::ArrowDown),
-                    held(egui::Key::Home),
-                    held(egui::Key::End),
-                    held(egui::Key::PageUp),
-                    held(egui::Key::PageDown),
-                    held(egui::Key::A) && input.modifiers.command,
-                    input.modifiers.shift,
-                )
-            });
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        let held = |key| facts.pressed(key);
+        let (left, right, up, down, home, end, page_up, page_down, all, shift) = (
+            held(egui::Key::ArrowLeft),
+            held(egui::Key::ArrowRight),
+            held(egui::Key::ArrowUp),
+            held(egui::Key::ArrowDown),
+            held(egui::Key::Home),
+            held(egui::Key::End),
+            held(egui::Key::PageUp),
+            held(egui::Key::PageDown),
+            held(egui::Key::A) && facts.modifiers().command,
+            facts.modifiers().shift,
+        );
         if all {
             commands.push(Command::Select { span: 0..shown.len() });
             return;

@@ -79,6 +79,8 @@ pub(super) fn dropdown(
     ui: &mut egui::Ui, memory: &mut DropdownMemory, owner: egui::Id, current: &str,
     labels: &[String], selected: Option<usize>, focus: bool,
 ) -> Option<usize> {
+    let ctx = ui.ctx().clone();
+    let input = InputFacts::capture(&ctx);
     let was_open = memory.open == Some(owner);
     let response = ui.add(
         egui::Button::new(format!("{current}  ▾"))
@@ -96,16 +98,14 @@ pub(super) fn dropdown(
     }
     let mut picked = None;
     if memory.open == Some(owner) && !labels.is_empty() {
-        let (up, down, home, end, enter, escape) = ui.ctx().input(|input| {
-            (
-                input.key_pressed(egui::Key::ArrowUp),
-                input.key_pressed(egui::Key::ArrowDown),
-                input.key_pressed(egui::Key::Home),
-                input.key_pressed(egui::Key::End),
-                input.key_pressed(egui::Key::Enter),
-                input.key_pressed(egui::Key::Escape),
-            )
-        });
+        let (up, down, home, end, enter, escape) = (
+            input.pressed(egui::Key::ArrowUp),
+            input.pressed(egui::Key::ArrowDown),
+            input.pressed(egui::Key::Home),
+            input.pressed(egui::Key::End),
+            input.pressed(egui::Key::Enter),
+            input.pressed(egui::Key::Escape),
+        );
         memory.active = memory.active.min(labels.len() - 1);
         if down {
             memory.active = (memory.active + 1) % labels.len();
@@ -187,11 +187,8 @@ pub(super) fn dropdown(
     }
     if memory.open == Some(owner)
         && !clicked_button
-        && ui.ctx().input(|input| input.pointer.any_click())
-        && !ui
-            .ctx()
-            .input(|input| input.pointer.interact_pos())
-            .is_some_and(|pos| popup_rect.contains(pos))
+        && input.pointer_any_click()
+        && !input.pointer_interact_pos().is_some_and(|pos| popup_rect.contains(pos))
     {
         memory.open = None;
     }

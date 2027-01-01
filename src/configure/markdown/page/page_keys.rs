@@ -83,46 +83,51 @@ pub(super) fn keystrokes(
     // Tab is not a character: it either makes the line deeper or shallower, and that is one edit
     // plus a caret, not something to mix with the letters of the same frame.
     let mut indent: Option<bool> = None;
-    ui.input_mut(|input| {
-        // A composed word arrives as an IME commit, not as text, and its pre-edit changes with
-        // every key. The field underneath would keep that pre-edit in its own buffer and hand it
-        // back each frame, which is how "ceshi" once landed as "ccece'sce'sh...测试". So the
-        // pre-edit is dropped and only the commit is taken.
-        input.events.retain(|event| match event {
-            egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
-                composed = true;
-                if !text.is_empty() {
-                    ops.push(Op::Commit(text.clone()));
-                }
-                false
-            }
-            egui::Event::Ime(egui::ImeEvent::Preedit { .. }) => false,
-            _ => true,
-        });
-        if composed {
-            return;
-        }
-        input.events.retain(|event| {
-            match event {
-                egui::Event::Text(text) if !text.is_empty() => ops.push(Op::Insert(text.clone())),
-                egui::Event::Paste(text) if !text.is_empty() => ops.push(Op::Paste(text.clone())),
-                egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } => {
-                    ops.push(Op::Enter(modifiers.shift))
-                }
-                egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
-                    ops.push(Op::Backspace)
-                }
-                egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
-                    ops.push(Op::Delete)
-                }
-                egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } => {
-                    indent = Some(!modifiers.shift);
-                }
-                _ => return true,
+    let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+    // A composed word arrives as an IME commit, not as text, and its pre-edit changes with
+    // every key. The field underneath would keep that pre-edit in its own buffer and hand it
+    // back each frame, which is how "ceshi" once landed as "ccece'sce'sh...测试". So the
+    // pre-edit is dropped and only the commit is taken.
+    facts.retain(|event| match event {
+        egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
+            composed = true;
+            if !text.is_empty() {
+                ops.push(Op::Commit(text.clone()));
             }
             false
-        });
+        }
+        egui::Event::Ime(egui::ImeEvent::Preedit { .. }) => false,
+        _ => true,
     });
+    if !composed {
+        facts.retain(|event| match event {
+            egui::Event::Text(text) if !text.is_empty() => {
+                ops.push(Op::Insert(text.clone()));
+                false
+            }
+            egui::Event::Paste(text) if !text.is_empty() => {
+                ops.push(Op::Paste(text.clone()));
+                false
+            }
+            egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } => {
+                ops.push(Op::Enter(modifiers.shift));
+                false
+            }
+            egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
+                ops.push(Op::Backspace);
+                false
+            }
+            egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
+                ops.push(Op::Delete);
+                false
+            }
+            egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } => {
+                indent = Some(!modifiers.shift);
+                false
+            }
+            _ => true,
+        });
+    }
     if let Some(more) = indent {
         // Inside a table a tab walks the cells; everywhere else it deepens the line.
         let cell = match more {

@@ -44,16 +44,13 @@ pub(crate) fn run(
     // `Ctrl-x` reaches the window as a cut event: egui-winit rewrites it before any code sees a
     // key (`is_cut_command` asks for Ctrl with no shift). In insert mode that chord is hx's
     // completion, not the clipboard, so the event is taken here and the list is asked for.
-    if settings.editable
-        && settings.complete.is_some()
-        && inserting
-        && ui.input(|input| input.events.iter().any(|event| matches!(event, egui::Event::Cut)))
-    {
-        ui.ctx().input_mut(|input| {
-            input.events.retain(|event| !matches!(event, egui::Event::Cut));
-        });
-        if let Some(session) = session.as_deref_mut() {
-            super::helix_insert_keys::want_completion(session);
+    if settings.editable && settings.complete.is_some() && inserting {
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        if facts.any_event(|event| matches!(event, egui::Event::Cut)) {
+            facts.retain(|event| !matches!(event, egui::Event::Cut));
+            if let Some(session) = session.as_deref_mut() {
+                super::helix_insert_keys::want_completion(session);
+            }
         }
     }
     // While the list is open it owns Up/Down/Enter/Tab/Escape: taking the events out of the

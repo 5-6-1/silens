@@ -5,6 +5,8 @@
 //! picking a candidate. Removing the event is the whole mechanism: there is no flag the keyboard
 //! handler has to check, and nothing can get out of step with the popup.
 
+use crate::configure::input_facts::InputFacts;
+
 /// What the reader asked the popup to do this frame.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {
@@ -20,45 +22,36 @@ pub(crate) enum Action {
 /// Take the popup's keys out of this frame. Only events with no modifier are taken: Ctrl+Up is
 /// still scrolling, and Ctrl+Enter still belongs to the editor.
 pub(crate) fn take_keys(ui: &egui::Ui) -> Action {
+    let facts = InputFacts::capture(ui.ctx());
     let mut action = Action::Nothing;
-    ui.ctx().input_mut(|input| {
-        input.events.retain(|event| {
-            let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
-                return true;
-            };
-            if modifiers.ctrl || modifiers.command || modifiers.alt {
-                return true;
+    {
+        let events = facts.events();
+        for event in events.iter() {
+            let next = popup_action(event);
+            if next != Action::Nothing && action == Action::Nothing {
+                action = next;
             }
-            match key {
-                egui::Key::ArrowUp => {
-                    if action == Action::Nothing {
-                        action = Action::Step(-1);
-                    }
-                    false
-                }
-                egui::Key::ArrowDown => {
-                    if action == Action::Nothing {
-                        action = Action::Step(1);
-                    }
-                    false
-                }
-                egui::Key::Enter | egui::Key::Tab => {
-                    if action == Action::Nothing {
-                        action = Action::Accept;
-                    }
-                    false
-                }
-                egui::Key::Escape => {
-                    if action == Action::Nothing {
-                        action = Action::Close;
-                    }
-                    false
-                }
-                _ => true,
-            }
-        });
-    });
+        }
+    }
+    facts.retain(|event| popup_action(event) == Action::Nothing);
     action
+}
+
+/// What a popup key asks for, if the event is one.
+fn popup_action(event: &egui::Event) -> Action {
+    let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
+        return Action::Nothing;
+    };
+    if modifiers.ctrl || modifiers.command || modifiers.alt {
+        return Action::Nothing;
+    }
+    match key {
+        egui::Key::ArrowUp => Action::Step(-1),
+        egui::Key::ArrowDown => Action::Step(1),
+        egui::Key::Enter | egui::Key::Tab => Action::Accept,
+        egui::Key::Escape => Action::Close,
+        _ => Action::Nothing,
+    }
 }
 
 /// Whether the reader asked for the list even though nothing is being typed.
@@ -67,6 +60,7 @@ pub(crate) fn asked(
 ) -> bool {
     // `Ctrl-Space` anywhere, and hx's `Ctrl-x` in insert mode: that chord asks a language server,
     // and this port's answer to it is the list of words the file already uses.
-    ui.input(|input| input.key_pressed(egui::Key::Space) && input.modifiers.ctrl)
+    let facts = InputFacts::capture(ui.ctx());
+    (facts.pressed(egui::Key::Space) && facts.modifiers().ctrl)
         || session.is_some_and(super::helix_insert_keys::take_completion)
 }

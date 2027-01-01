@@ -4,6 +4,7 @@ use super::input::{Canvas, PointerMove, pointer_move, shows_text_cursor};
 use super::pointer_gesture::{PointerFrame, PointerGesture, classify};
 use super::session::{PlainSession, SemanticMenu};
 use super::{Doc, Mapping, multi, viewer_hit};
+use crate::configure::input_facts::InputFacts;
 
 pub(crate) fn pointer(
     ui: &egui::Ui, session: &mut PlainSession, doc: &mut Doc, canvas: &Canvas, map: Mapping<'_>,
@@ -38,31 +39,29 @@ pub(crate) fn pointer(
     // The menu hangs off the widget that owns the text: a second one over the same rectangle would
     // take the primary clicks away and the caret would stop moving.
     let menu = attach_menu(&response, session.lsp_menu);
+    let input = InputFacts::capture(ui.ctx());
     // Only the primary button drags text: `is_pointer_button_down_on` is true for any button.
-    let down =
-        response.is_pointer_button_down_on() && ui.input(|input| input.pointer.primary_down());
+    let down = response.is_pointer_button_down_on() && input.pointer_primary_down();
     // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
     let held = session.text_drag;
-    let pointer = ui.input(|input| input.pointer.interact_pos().or(input.pointer.latest_pos()));
+    let pointer = input.pointer_interact_pos().or(input.pointer_latest_pos());
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
-    let pressed = ui.input(|input| input.pointer.primary_pressed());
-    let primary_down = ui.input(|input| input.pointer.primary_down());
-    let command = ui.input(|input| {
-        input.modifiers.command
-            || input.modifiers.ctrl
-            || input.events.iter().any(|event| {
-                matches!(
-                    event,
-                    egui::Event::PointerButton {
-                        button: egui::PointerButton::Primary,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } if modifiers.command || modifiers.ctrl
-                )
-            })
-    });
+    let pressed = input.pointer_primary_pressed();
+    let primary_down = input.pointer_primary_down();
+    let command = input.modifiers().command
+        || input.modifiers().ctrl
+        || input.any_event(|event| {
+            matches!(
+                event,
+                egui::Event::PointerButton {
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if modifiers.command || modifiers.ctrl
+            )
+        });
     let dragging = down && (held || (pressed && over_the_text));
     session.text_drag = dragging;
     if shows_text_cursor(over_the_text, dragging, pointer.is_some_and(|at| at.x < canvas.gutter)) {
@@ -77,6 +76,7 @@ pub(crate) fn pointer(
     let frame = PointerFrame {
         command,
         pressed,
+        released: input.pointer_any_released(),
         primary_down,
         clicked: response.clicked(),
         double_clicked: response.double_clicked(),
@@ -101,7 +101,7 @@ pub(crate) fn pointer(
     if (command || requested) && primary_down && !pressed && !response.dragged() {
         return (None, menu);
     }
-    let shift = ui.input(|input| input.modifiers.shift);
+    let shift = input.modifiers().shift;
     if pointer.x < canvas.gutter {
         return (None, menu);
     }
@@ -129,7 +129,7 @@ pub(crate) fn pointer(
         // below made every right click select from the old caret to the pointer.
         return (None, menu);
     }
-    let pressed_now = ui.input(|input| input.pointer.primary_pressed());
+    let pressed_now = input.pointer_primary_pressed();
     if let Some(step) = pointer_move(shift, pressed_now && response.contains_pointer(), down) {
         // Re-requesting focus from a widget that already owns it installs a fresh, unfiltered
         // `FocusWidget`, wiping the lock set above. Only ask when the focus is somewhere else.

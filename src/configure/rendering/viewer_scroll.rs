@@ -111,7 +111,9 @@ pub(crate) fn draw(
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
     painter.rect_filled(thumb, (width - 2.0).max(2.0) * 0.5, colour);
 
-    let Some(pointer) = ui.input(|input| input.pointer.interact_pos()) else {
+    let Some(pointer) =
+        crate::configure::input_facts::InputFacts::capture(ui.ctx()).pointer_interact_pos()
+    else {
         return Drag::None;
     };
     if travel <= 0.0 {
@@ -120,7 +122,7 @@ pub(crate) fn draw(
     // A drag follows the pointer: the thumb moves exactly as far as the hand, instead of
     // the view teleporting to wherever the pointer happens to be.
     if response.dragged() {
-        let moved = ui.input(|input| input.pointer.delta().y);
+        let moved = crate::configure::input_facts::InputFacts::capture(ui.ctx()).pointer_delta().y;
         if moved != 0.0 {
             return Drag::Offset(offset + moved / travel * max_offset);
         }
@@ -138,21 +140,18 @@ pub(crate) fn fine_lines(ui: &egui::Ui, over_bar: bool) -> f32 {
     if !over_bar {
         return 0.0;
     }
-    ui.input(|input| {
-        input
-            .raw
-            .events
-            .iter()
-            .filter_map(|event| match event {
-                egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
-                    egui::MouseWheelUnit::Line => delta.y,
-                    egui::MouseWheelUnit::Point => delta.y / 40.0,
-                    egui::MouseWheelUnit::Page => delta.y * 10.0,
-                }),
-                _ => None,
-            })
-            .sum::<f32>()
-    })
+    crate::configure::input_facts::InputFacts::capture(ui.ctx())
+        .events()
+        .iter()
+        .filter_map(|event| match event {
+            egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
+                egui::MouseWheelUnit::Line => delta.y,
+                egui::MouseWheelUnit::Point => delta.y / 40.0,
+                egui::MouseWheelUnit::Page => delta.y * 10.0,
+            }),
+            _ => None,
+        })
+        .sum::<f32>()
 }
 
 /// Scroll offset for a pointer at `y` on the track.

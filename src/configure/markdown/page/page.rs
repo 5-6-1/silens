@@ -202,14 +202,15 @@ impl Page {
         // egui turns the copy and cut chords into `Event::Copy` / `Event::Cut` rather than key
         // presses, and they are taken here before the invisible field sees them: it would
         // otherwise answer a copy of its own (empty) text, because it is not the document.
-        let (copied, cut) = ui.input_mut(|input| {
-            let copied = input.events.contains(&egui::Event::Copy);
-            let cut = input.events.contains(&egui::Event::Cut);
+        let (copied, cut) = {
+            let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+            let copied = facts.events().contains(&egui::Event::Copy);
+            let cut = facts.events().contains(&egui::Event::Cut);
             if copied || cut {
-                input.events.retain(|event| !matches!(event, egui::Event::Copy | egui::Event::Cut));
+                facts.retain(|event| !matches!(event, egui::Event::Copy | egui::Event::Cut));
             }
             (copied, cut)
-        });
+        };
         if let Some((text, edit)) =
             (copied || cut).then(|| take(&shown, selected.clone(), cut)).flatten()
         {
@@ -234,16 +235,17 @@ impl Page {
             // Kept focused so the IME has a caret to compose against, never so that keys arrive.
             self.typing.focus();
         }
-        let (presses, keys) = ui.input(|input| {
-            let keys = input
-                .events
+        let (presses, keys) = {
+            let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+            let events = facts.events();
+            let keys = events
                 .iter()
                 .filter(|event| {
                     matches!(event, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. })
                 })
                 .count();
-            (input.pointer.any_pressed(), keys)
-        });
+            (facts.pointer_pressed(), keys)
+        };
         let typed = match typing_here {
             true => keystrokes(
                 ui,
@@ -285,7 +287,7 @@ impl Page {
         // A caret blinks, the way every editor's does, and typing or moving brings it back solid:
         // a caret that is dark at the moment a key is pressed makes the reader think the keystroke
         // was lost. The half second is the beat Windows itself uses.
-        let now = ui.input(|input| input.time);
+        let now = crate::configure::input_facts::InputFacts::capture(ui.ctx()).time();
         if typed_something || self.woken_at != Some(caret) {
             self.woken = Some(now);
         }
@@ -293,7 +295,7 @@ impl Page {
         let (lit_again, left) = blink(now - self.woken.unwrap_or(now));
         // An unfocused window keeps the caret lit and stops asking for frames: only the window the
         // reader is in needs a beat.
-        let focused = ui.input(|input| input.focused);
+        let focused = crate::configure::input_facts::InputFacts::capture(ui.ctx()).focused();
         let lit_again = lit_again || !focused;
         if focused {
             ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));

@@ -68,7 +68,7 @@ impl App {
         // A horizontal strip under a mouse wheel: egui only gives the wheel to a horizontal area
         // with Shift held, so on an ordinary wheel the tabs past the edge were unreachable.
         if strip.rect_contains_pointer(full) {
-            let wheel = ui.input(|input| input.smooth_scroll_delta);
+            let wheel = crate::configure::input_facts::InputFacts::capture(ui.ctx()).scroll_delta();
             let across = wheel.x + wheel.y;
             if across != 0.0 {
                 strip.scroll_with_delta(egui::vec2(-across, 0.0));

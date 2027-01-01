@@ -34,7 +34,8 @@ impl App {
                         self.goto_focus = false;
                     }
                     typed = self.goto_line.trim().to_owned();
-                    let entered = ui.input(|input| input.key_pressed(egui::Key::Enter));
+                    let entered = crate::configure::input_facts::InputFacts::capture(ui.ctx())
+                        .pressed(egui::Key::Enter);
                     if ui.button(i18n::t("goto-go")).clicked() || entered {
                         jump = match typed.parse::<usize>() {
                             Ok(line) if line > 0 => Some(line),

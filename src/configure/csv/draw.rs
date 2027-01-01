@@ -185,16 +185,17 @@ impl Render for CsvRender {
                                             if std::mem::take(&mut self.focus) {
                                                 response.request_focus();
                                             }
+                                            let facts =
+                                                crate::configure::input_facts::InputFacts::capture(
+                                                    ui.ctx(),
+                                                );
                                             // A single-line TextEdit keeps focus on Enter, so waiting
                                             // for `lost_focus()` alone swallowed the confirmation.
-                                            let entered = ui
-                                                .input(|input| input.key_pressed(egui::Key::Enter))
+                                            let entered = facts.pressed(egui::Key::Enter)
                                                 && (response.has_focus() || response.lost_focus());
                                             if entered {
                                                 commit = Some((index, column));
-                                            } else if ui
-                                                .input(|input| input.key_pressed(egui::Key::Escape))
-                                            {
+                                            } else if facts.pressed(egui::Key::Escape) {
                                                 cancel_edit = true;
                                             }
                                             return;
@@ -302,8 +303,12 @@ impl Render for CsvRender {
             }
             // Ctrl+C copies the selected cell: a table cell is a value, and the only useful
             // thing to do with one is to take it away.
+            let copy_asked = {
+                let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+                facts.modifiers().command && facts.pressed(egui::Key::C)
+            };
             if self.selected.is_some()
-                && ui.input(|input| input.modifiers.command && input.key_pressed(egui::Key::C))
+                && copy_asked
                 && let Some((row, column)) = self.selected
             {
                 let cell =

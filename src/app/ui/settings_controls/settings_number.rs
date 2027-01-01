@@ -175,14 +175,12 @@ fn number_row(
                 if response.gained_focus() {
                     edit.error = None;
                 }
-                let (enter, escape) = ui.ctx().input(|input| {
-                    (input.key_pressed(egui::Key::Enter), input.key_pressed(egui::Key::Escape))
-                });
+                let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+                let (enter, escape) =
+                    (facts.pressed(egui::Key::Enter), facts.pressed(egui::Key::Escape));
                 let enter = enter && (response.has_focus() || response.lost_focus());
                 let escape = escape && (response.has_focus() || response.lost_focus());
-                let save = super::save_pressed(
-                    &crate::configure::input_facts::InputFacts::capture(ui.ctx()),
-                );
+                let save = super::save_pressed(&facts);
                 if was_focused && (enter || escape || save || response.lost_focus()) {
                     if escape {
                         edit.text = conf::number_literal(*value);

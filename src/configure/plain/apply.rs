@@ -13,6 +13,7 @@ use egui::Rect;
 
 use super::text_util;
 use super::{Canvas, Doc, Mapping, viewer_metrics};
+use crate::configure::input_facts::InputFacts;
 
 /// What the input handlers need to know about the frame they are arriving in.
 pub(crate) struct Frame<'a> {
@@ -59,6 +60,7 @@ pub(crate) fn apply(
     ui: &egui::Ui, session: &mut super::session::PlainSession, doc: &mut Doc, frame: &Frame,
     map: Mapping<'_>, id: usize,
 ) -> Applied {
+    let input = InputFacts::capture(ui.ctx());
     let mut applied = Applied::default();
     // Read-only is a restriction, not a different viewer: the pointer still places the
     // caret and drags a selection, and the clipboard still copies. Only the operations
@@ -70,7 +72,7 @@ pub(crate) fn apply(
     let surface = ui.make_persistent_id(("view-click", id));
     // A press anywhere — in the text, on a tab, on a menu — ends an automatic typing run before
     // this frame's gesture is handled. Explicit sessions are left to their own caller.
-    if ui.input(|input| input.pointer.any_pressed()) {
+    if input.pointer_pressed() {
         doc.end_automatic_run();
     }
     let elsewhere =
@@ -88,7 +90,7 @@ pub(crate) fn apply(
     }
     // A composition belongs to the document only while the document has the keyboard: an IME
     // dismissed without a commit would otherwise leave its text in the buffer.
-    if elsewhere || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if elsewhere || input.pressed(egui::Key::Escape) {
         doc.ime_cancel();
         doc.end_automatic_run();
     }

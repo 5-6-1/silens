@@ -62,10 +62,11 @@ impl Typing {
         if !self.text.is_empty() {
             return Action::Insert(std::mem::take(&mut self.text));
         }
-        if ui.input(|input| input.key_pressed(egui::Key::Backspace)) {
+        if crate::configure::input_facts::InputFacts::capture(ui.ctx()).pressed(egui::Key::Backspace)
+        {
             return Action::Backspace;
         }
-        if ui.input(|input| input.key_pressed(egui::Key::Delete)) {
+        if crate::configure::input_facts::InputFacts::capture(ui.ctx()).pressed(egui::Key::Delete) {
             return Action::Delete;
         }
         Action::Nothing

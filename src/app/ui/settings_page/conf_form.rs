@@ -183,7 +183,8 @@ impl<'a> ConfFormFrame<'a> {
         if save {
             intents.push(FormIntent::Save);
         }
-        if !list_has_escape && ui.ctx().input(|input| input.key_pressed(egui::Key::Escape)) {
+        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+        if !list_has_escape && facts.pressed(egui::Key::Escape) {
             if self.form.confirm_defaults {
                 self.form.confirm_defaults = false;
             } else {

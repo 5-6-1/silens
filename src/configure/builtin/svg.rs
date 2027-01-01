@@ -109,7 +109,9 @@ impl Render for SvgRender {
 
                 // Both sides of the texture have to fit in what the painter accepts, and the
                 // margin keeps a border of the picture off the very edge of the limit.
-                let max_side = ui.ctx().input(|input| input.max_texture_side).max(256) as f32;
+                let max_side = crate::configure::input_facts::InputFacts::capture(ui.ctx())
+                    .max_texture_side()
+                    .max(256.0);
                 match rasterize(path, target_width, pixels_per_point, max_side * 0.9) {
                     Ok((image, drawn, own)) => {
                         // The file's own size, not the raster's: the first raster is panel-wide, and
