@@ -575,6 +575,7 @@ menu-file-reload_settings = Einstellungen neu laden
 menu-file-restore_defaults = Standardeinstellungen wiederherstellen
 view-mica = Mica-Hintergrund
 view-theme-name = Designpaket
+view-theme-pack = Theme-Paket aktivieren
 view-font-file = Schriftdatei
 view-sidebar-open = Seitenleiste anzeigen
 view-sidebar-width = Breite der Seitenleiste
@@ -593,6 +594,29 @@ settings-note-keys = Tastenkürzel gelten, während ein Dokument den Fokus hat. 
 settings-guide = Mehr Hilfe? [Erste Schritte](https://github.com/5-6-1/silens/blob/main/README.md), [Dokumentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) oder [ein Problem melden](https://github.com/5-6-1/silens/issues).
 settings-line-error = Zeile { $line }: { $message }
 settings-required-missing = Erforderliche Einstellung fehlt: { $name }
+
+settings-hint-key_mode = Tastenmodus: normal ist die Standardbelegung, helix ergänzt Helix-artige Auswahl.
+settings-hint-lsp-enabled = Hauptschalter für Sprachdienste; jedes Projekt wird weiterhin einzeln freigegeben.
+settings-hint-lsp-inlay_hints = Vom Sprachdienst abgeleitete Typen und Parameternamen anzeigen.
+settings-hint-lsp-on_type_formatting = Den Sprachdienst bitten, das Dokument beim Tippen zu formatieren.
+settings-hint-lsp-semantic_colors = Tokens anhand der semantischen Angaben des Sprachdienstes einfärben.
+settings-hint-font_size = Schriftgröße in Pixeln (6–96); wirkt sofort.
+settings-hint-font = Index der Vorgabeschriftfamilie (0–3); wirkt sofort.
+settings-hint-wrap = Lange Zeilen umbrechen statt waagerecht zu scrollen; wirkt sofort.
+settings-hint-auto_load_large = Große Dateien automatisch ganz laden; sonst öffnen sie schreibgeschützt bis zur Bestätigung.
+settings-hint-mica = Durchscheinenden Windows-Mica-Hintergrund verwenden (wirkt beim Speichern).
+settings-hint-tab_width = Breite einer Tabulatorstufe in Leerzeichen (1–16).
+settings-hint-indent_tabs = Beim Drücken von Tab Tabulatorzeichen statt Leerzeichen einfügen.
+settings-hint-theme = Systemdesign folgen oder hell/dunkel erzwingen; wirkt sofort.
+settings-hint-lang = Anzeigesprache; auto folgt dem System, Änderungen wirken sofort.
+settings-hint-theme_name = Name des Theme-Pakets; wird nur verwendet, wenn Theme-Paket aktivieren eingeschaltet ist.
+settings-hint-theme_pack = Legt dieses Theme-Paket über die helle/dunkle Palette, wenn es aktiviert ist.
+settings-hint-brightness = Helligkeitsversatz der Seite (-20 bis 20); 0 lässt sie unverändert.
+settings-hint-renderer = Render-Backend, wirksam beim nächsten Start: auto, glow, wgpu oder software.
+settings-hint-font_file = Pfad einer eigenen Schriftdatei (.ttf/.otf); leer nutzt eingebaute Schriften.
+settings-hint-sidebar_open = Seitenleiste beim Öffnen des Fensters anzeigen.
+settings-hint-sidebar_width = Breite der Seitenleiste in Pixeln (140–480).
+settings-hint-tools = Namen der Werkzeugleisten-Schaltflächen, durch Kommas getrennt; leer nutzt die Standardeinstellung.
 
 # Shortcut recorder
 settings-shortcut-record = Aufzeichnen

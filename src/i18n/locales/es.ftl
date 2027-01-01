@@ -574,6 +574,7 @@ menu-file-reload_settings = Recargar ajustes
 menu-file-restore_defaults = Restaurar ajustes predeterminados
 view-mica = Fondo Mica
 view-theme-name = Paquete de tema
+view-theme-pack = Activar paquete de tema
 view-font-file = Archivo de tipografía
 view-sidebar-open = Mostrar barra lateral
 view-sidebar-width = Ancho de la barra lateral
@@ -592,6 +593,29 @@ settings-note-keys = Los atajos se aplican cuando un documento tiene el foco. **
 settings-guide = ¿Necesitas más ayuda? Consulta [Primeros pasos](https://github.com/5-6-1/silens/blob/main/README.md), la [documentación](https://github.com/5-6-1/silens/blob/main/docs/README.md) o [informa de un problema](https://github.com/5-6-1/silens/issues).
 settings-line-error = Línea { $line }: { $message }
 settings-required-missing = Falta un ajuste obligatorio: { $name }
+
+settings-hint-key_mode = Modo de teclado: normal usa los atajos predeterminados, helix añade selección estilo Helix.
+settings-hint-lsp-enabled = Interruptor general de servicios de lenguaje; cada proyecto se aprueba aparte.
+settings-hint-lsp-inlay_hints = Muestra los tipos y nombres de parámetros inferidos por el servidor de lenguaje.
+settings-hint-lsp-on_type_formatting = Pedir al servidor de lenguaje que formatee el documento mientras se escribe.
+settings-hint-lsp-semantic_colors = Colorea los tokens con la información semántica del servidor de lenguaje.
+settings-hint-font_size = Tamaño de fuente en píxeles (6–96); se aplica al momento.
+settings-hint-font = Índice de la fuente predefinida (0–3); se aplica al momento.
+settings-hint-wrap = Ajusta las líneas largas en lugar de desplazarse en horizontal; inmediato.
+settings-hint-auto_load_large = Carga los archivos grandes enteros automáticamente; si se desactiva, se abren en solo lectura hasta confirmar.
+settings-hint-mica = Usa el fondo translúcido Mica de Windows (al guardar).
+settings-hint-tab_width = Ancho de una tabulación en espacios (1–16).
+settings-hint-indent_tabs = Inserta tabulaciones en lugar de espacios al pulsar Tab.
+settings-hint-theme = Sigue el tema del sistema o fuerza claro/oscuro; inmediato.
+settings-hint-lang = Idioma de la interfaz; auto sigue al sistema y los cambios son inmediatos.
+settings-hint-theme_name = Nombre del paquete de tema; se usa cuando «Activar paquete de tema» está activado.
+settings-hint-theme_pack = Aplica este paquete de tema sobre la paleta clara/oscura cuando está activado.
+settings-hint-brightness = Desplazamiento de brillo (-20 a 20); 0 lo deja igual.
+settings-hint-renderer = Motor de render, efectivo en el próximo inicio: auto, glow, wgpu o software.
+settings-hint-font_file = Ruta de una fuente personalizada (.ttf/.otf); vacío usa las fuentes integradas.
+settings-hint-sidebar_open = Muestra la barra lateral al abrir la ventana.
+settings-hint-sidebar_width = Ancho de la barra lateral en píxeles (140–480).
+settings-hint-tools = Nombres de botones de la barra de herramientas separados por comas; vacío usa los predeterminados.
 
 # Shortcut recorder
 settings-shortcut-record = Grabar

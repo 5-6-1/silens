@@ -570,6 +570,7 @@ settings-renderer = Renderer
 settings-restart-note = The renderer applies after restarting.
 view-mica = Mica background
 view-theme-name = Theme pack
+view-theme-pack = Enable theme pack
 view-font-file = Typeface file
 view-sidebar-open = Show sidebar
 view-sidebar-width = Sidebar width
@@ -594,6 +595,29 @@ settings-note-keys = Shortcuts apply while a document has focus. **Save** after 
 settings-guide = Need more help? Read [Getting started](https://github.com/5-6-1/silens/blob/main/README.md), the [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md), or [report a problem](https://github.com/5-6-1/silens/issues).
 settings-line-error = Line { $line }: { $message }
 settings-required-missing = Missing required setting: { $name }
+
+settings-hint-key_mode = Key handling mode: normal is the default binding, helix adds Helix-style selection.
+settings-hint-lsp-enabled = Global switch for language services; each project is still approved separately.
+settings-hint-lsp-inlay_hints = Show inferred types and parameter names from the language server.
+settings-hint-lsp-on_type_formatting = Ask the language server to format the document while typing.
+settings-hint-lsp-semantic_colors = Colour tokens using the language server's semantic information.
+settings-hint-font_size = Font size in pixels (6-96); applies immediately.
+settings-hint-font = Preset font family index (0-3); applies immediately.
+settings-hint-wrap = Wrap long lines instead of scrolling horizontally; applies immediately.
+settings-hint-auto_load_large = Load large files whole automatically; when off they open read-only until confirmed.
+settings-hint-mica = Use the Windows Mica translucent background (saved settings only).
+settings-hint-tab_width = Width of one tab in spaces (1-16).
+settings-hint-indent_tabs = Insert tab characters instead of spaces when pressing Tab.
+settings-hint-theme = Follow the system theme, or force light or dark; applies immediately.
+settings-hint-lang = Interface language; auto follows the system and changes apply immediately.
+settings-hint-theme_name = Theme pack name; used only when Enable theme pack is on.
+settings-hint-theme_pack = Apply this theme pack over the light/dark palette when enabled.
+settings-hint-brightness = Page brightness offset (-20 to 20); 0 leaves it unchanged.
+settings-hint-renderer = Rendering backend, effective next launch: auto, glow, wgpu or software.
+settings-hint-font_file = Custom font file (.ttf/.otf) path; empty uses built-in fonts.
+settings-hint-sidebar_open = Show the sidebar when the window opens.
+settings-hint-sidebar_width = Sidebar width in pixels (140-480).
+settings-hint-tools = Toolbar button names separated by commas; empty uses the default buttons.
 
 # Shortcut recorder
 settings-shortcut-record = Record

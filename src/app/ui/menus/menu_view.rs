@@ -166,8 +166,8 @@ impl App {
         // honest intensity control on top of either. A pack is a tint over the built-in
         // palette, so it never has to describe every colour to be usable.
         Self::menu_submenu(ui, Some(Glyph::Theme), &i18n::t("view-theme"), "", |ui| {
-            // One list, one answer: the three modes and every pack are the same kind of thing to
-            // the reader, so a pack is not a tint applied *to* a mode but an alternative to it.
+            // One list, one answer: picking a mode turns the pack switch off, picking a pack turns
+            // it on and records the name the settings page also shows.
             let mut choice = theme::Choice::from_settings(&self.settings);
             let mut picked = false;
             // One family: 跟随系统 only picks light or dark *for* the reader, the palettes
@@ -202,7 +202,10 @@ impl App {
             // popup itself provides now, one row below. A list of modes is a list of answers.
             if picked {
                 self.settings.theme = choice.theme.clone();
-                self.settings.theme_name = choice.pack.clone();
+                self.settings.theme_pack = choice.pack.is_some();
+                if let Some(pack) = &choice.pack {
+                    self.settings.theme_name = pack.clone();
+                }
                 self.settings.brightness = choice.brightness;
                 self.settings.save_view();
                 theme::use_choice(ui.ctx(), &choice);

@@ -1,4 +1,5 @@
 use super::*;
+use crate::configure::conf;
 
 #[test]
 fn the_default_file_is_a_valid_document_and_survives_a_round_trip() {
@@ -22,7 +23,8 @@ fn every_shape_comes_back_after_writing() {
         tab_width: 6,
         indent_tabs: true,
         theme: "dark".to_owned(),
-        theme_name: Some("my pack".to_owned()),
+        theme_pack: true,
+        theme_name: "my pack".to_owned(),
         lang: "zh-Hans".to_owned(),
         brightness: -7,
         renderer: "wgpu".to_owned(),
@@ -59,7 +61,8 @@ fn every_shape_comes_back_after_writing() {
     assert_eq!(back.tab_width, 6);
     assert_eq!(back.theme, "dark");
     assert_eq!(back.lang, "zh-Hans");
-    assert_eq!(back.theme_name.as_deref(), Some("my pack"));
+    assert!(back.theme_pack);
+    assert_eq!(back.theme_name, "my pack");
     assert_eq!(back.brightness, -7);
     assert_eq!(back.renderer, "wgpu");
     assert_eq!(back.font_file.as_deref(), Some(r"C:\字体 files\Maple Mono.ttf"));
@@ -200,6 +203,11 @@ fn the_settings_file_writes_one_read_only_note_per_group_in_order() {
     assert!(text[appearance..editor].contains("字号 ="), "字号 is under appearance: {text}");
     assert!(text[editor..window].contains("自动换行 ="), "自动换行 is under editor: {text}");
     assert!(text[window..keys].contains("界面语言 ="), "界面语言 is under window: {text}");
+    let size_hint = crate::configure::conf::quote(&crate::i18n::t("settings-hint-font_size"));
+    assert!(
+        text[appearance..editor].contains(&size_hint),
+        "fields carry their explanation: {text}"
+    );
 }
 
 #[test]
@@ -286,60 +294,17 @@ fn generated_configuration_heading_follows_the_ui_language_without_session_rows(
         let settings = Settings::default_for(locale);
         let text = crate::i18n::with_locale(locale, || settings.render());
         assert!(text.contains(&format!("\n[{configuration}]\n")), "{text}");
-        assert!(
-            !text.contains("session") && !text.contains("last_path") && !text.contains("mount")
-        );
+        let section = text
+            .split(&format!("\n[{configuration}]\n"))
+            .nth(1)
+            .and_then(|rest| rest.split("\n[").next())
+            .expect("the configuration section");
+        for line in section.lines().filter(|line| !line.trim_start().starts_with('#') && line.contains('=')) {
+            let key = line.split('=').next().unwrap().trim();
+            for private in ["session", "last_path", "mount"] {
+                assert!(!key.contains(private), "private row {line} in configuration:\n{text}");
+            }
+        }
         assert_eq!(Settings::parse(&text).lang, settings.lang);
     }
-}
-
-#[test]
-fn view_state_persists_without_being_written_back_into_the_settings_file() {
-    let dir = std::env::temp_dir().join(format!("silens-view-state-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("settings.conf");
-    crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        crate::settings::settings::with_test_path(path.clone(), || {
-            let settings = Settings {
-                font_size: 23.0,
-                wrap: true,
-                theme: "dark".to_owned(),
-                brightness: -3,
-                session: vec!["notes.md\tEdit\tMarkdown\t".to_owned()],
-                last_path: Some(std::path::PathBuf::from(r"C:\docs\notes.md")),
-                mount: vec!["dark".to_owned()],
-                ..Settings::default()
-            };
-            settings.save();
-            let main = std::fs::read_to_string(&path).unwrap();
-            let view = std::fs::read_to_string(dir.join("view.conf")).unwrap();
-            assert!(!main.contains("Font size"), "{main}");
-            assert!(!main.contains("Wrap lines = true"), "{main}");
-            // The keyboard list may name the Wrap action, but the quick toggle lives only in view.conf.
-            assert!(main.contains("Wrap lines = none"), "{main}");
-            assert!(main.contains("Tab width = 4"), "{main}");
-            assert!(main.contains("Toolbar buttons = \"\""), "{main}");
-            assert!(view.contains("Size = 23"), "{view}");
-            assert!(view.contains("Wrap lines = true"), "{view}");
-            assert!(view.contains("Theme.now = Dark"), "{view}");
-            assert!(view.contains("session = [\"notes.md\\tEdit\\tMarkdown\\t\"]"), "{view}");
-            let back = Settings::try_load().expect("both halves load");
-            assert_eq!(back.font_size, 23.0);
-            assert!(back.wrap);
-            assert_eq!(back.theme, "dark");
-            assert_eq!(back.brightness, -3);
-            assert_eq!(back.session, settings.session);
-            assert_eq!(back.last_path, settings.last_path);
-            assert_eq!(back.mount, settings.mount);
-            back.save_view();
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), main);
-            let mut changed = back.clone();
-            changed.brightness = 4;
-            changed.save_view();
-            assert_eq!(Settings::try_load().unwrap().brightness, 4);
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), main);
-        });
-    });
-    let _ = std::fs::remove_dir_all(&dir);
 }

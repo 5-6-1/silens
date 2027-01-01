@@ -481,6 +481,7 @@ menu-file-reload_settings = 設定を再読み込み
 menu-file-restore_defaults = 既定の設定に戻す
 view-mica = Mica の背景
 view-theme-name = テーマパック
+view-theme-pack = テーマパックを有効にする
 view-font-file = 書体ファイル
 view-sidebar-open = サイドバーを表示
 view-sidebar-width = サイドバーの幅
@@ -499,6 +500,29 @@ settings-note-keys = ショートカットは文書にフォーカスがある�
 settings-guide = 詳しくは[はじめに](https://github.com/5-6-1/silens/blob/main/README.md)、[ドキュメント](https://github.com/5-6-1/silens/blob/main/docs/README.md)をご覧いただくか、[問題を報告](https://github.com/5-6-1/silens/issues)してください。
 settings-line-error = { $line } 行目: { $message }
 settings-required-missing = 必須設定がありません：{ $name }
+
+settings-hint-key_mode = キー操作モード：normal は標準バインド、helix は Helix 風の選択を追加します。
+settings-hint-lsp-enabled = 言語サービスの全体スイッチです。プロジェクトごとの承認は別に必要です。
+settings-hint-lsp-inlay_hints = 言語サーバーが推論した型と引数名を表示します。
+settings-hint-lsp-on_type_formatting = 入力中に言語サーバーで文書を整形してもらいます。
+settings-hint-lsp-semantic_colors = 言語サーバーの意味情報でトークンを色分けします。
+settings-hint-font_size = 文字サイズ（ピクセル、6–96）。即時反映されます。
+settings-hint-font = プリセットフォントの番号（0–3）。即時反映されます。
+settings-hint-wrap = 長い行を横スクロールせず折り返します。即時反映されます。
+settings-hint-auto_load_large = 大きなファイルを自動で丸ごと読み込みます。オフの場合は確認まで読み取り専用で開きます。
+settings-hint-mica = Windows の Mica 半透明背景を使います（保存後に有効）。
+settings-hint-tab_width = タブ 1 個分を表示する空白の数（1–16）。
+settings-hint-indent_tabs = Tab キーで空白ではなくタブ文字を挿入します。
+settings-hint-theme = システムのテーマに従うか、ライト/ダークを固定します。即時反映されます。
+settings-hint-lang = 表示言語。auto はシステムに従い、変更は即時反映されます。
+settings-hint-theme_name = テーマパックの名前。テーマパックを有効にしているときだけ使われます。
+settings-hint-theme_pack = 有効にすると、このテーマパックをライト/ダークの配色に重ねて適用します。
+settings-hint-brightness = ページの明るさの補正（-20 から 20）。0 は変更なしです。
+settings-hint-renderer = 描画バックエンド。次回起動時に有効：auto、glow、wgpu、software。
+settings-hint-font_file = 独自フォントファイル（.ttf/.otf）のパス。空なら組み込みフォントを使います。
+settings-hint-sidebar_open = ウィンドウを開いたときにサイドバーを表示します。
+settings-hint-sidebar_width = サイドバーの幅（ピクセル、140–480）。
+settings-hint-tools = 表示するツールバーボタン名のカンマ区切り。空なら既定のボタンを使います。
 
 # Shortcut recorder
 settings-shortcut-record = 記録

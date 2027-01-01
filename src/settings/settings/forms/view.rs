@@ -1,9 +1,10 @@
 //! The 视图 menu's remembered state (`view.conf`).
 //!
 //! Immediate view choices — including font, size, wrap, theme, brightness, language, directory
-//! visibility, font file, theme name and sidebar width — take effect on the press and must not
-//! wait for a settings Save. They are still typed configuration, written and read through the
-//! same field table; only their owner and timing differ.
+//! visibility, font file, theme pack switch and theme pack name — take effect on the press and
+//! must not wait for a settings Save. They are still typed configuration, written and read
+//! through the same field table; only their owner and timing differ. Sidebar width is a required
+//! preference in `settings.conf`, so it is not overlaid from this file.
 
 use super::{Settings, fields, typed};
 use crate::configure::conf::{self, ConfigDocument, Item};
@@ -51,6 +52,7 @@ pub(super) fn overlay(text: &str, settings: &mut Settings) -> bool {
     settings.font = view.font;
     settings.wrap = view.wrap;
     settings.theme = view.theme;
+    settings.theme_pack = view.theme_pack;
     settings.theme_name = view.theme_name;
     settings.lang = view.lang;
     settings.brightness = view.brightness;

@@ -620,6 +620,7 @@ menu-file-reload_settings = Перезагрузить настройки
 menu-file-restore_defaults = Восстановить настройки по умолчанию
 view-mica = Фон Mica
 view-theme-name = Пакет темы
+view-theme-pack = Включить пакет темы
 view-font-file = Файл шрифта
 view-sidebar-open = Показать боковую панель
 view-sidebar-width = Ширина боковой панели
@@ -638,6 +639,29 @@ settings-note-keys = Сочетания клавиш действуют, ког�
 settings-guide = Нужна помощь? Смотрите [Начало работы](https://github.com/5-6-1/silens/blob/main/README.md), [документацию](https://github.com/5-6-1/silens/blob/main/docs/README.md) или [сообщите о проблеме](https://github.com/5-6-1/silens/issues).
 settings-line-error = Строка { $line }: { $message }
 settings-required-missing = Отсутствует обязательный параметр: { $name }
+
+settings-hint-key_mode = Режим клавиш: normal — обычные привязки, helix добавляет выделение в стиле Helix.
+settings-hint-lsp-enabled = Общий переключатель языковых серверов; каждый проект подтверждается отдельно.
+settings-hint-lsp-inlay_hints = Показывать выведенные языковым сервером типы и имена параметров.
+settings-hint-lsp-on_type_formatting = Просить языковой сервер форматировать документ во время ввода.
+settings-hint-lsp-semantic_colors = Раскрашивать токены по семантическим данным языкового сервера.
+settings-hint-font_size = Размер шрифта в пикселях (6–96); применяется сразу.
+settings-hint-font = Номер набора шрифта (0–3); применяется сразу.
+settings-hint-wrap = Переносить длинные строки вместо горизонтальной прокрутки; сразу.
+settings-hint-auto_load_large = Автоматически загружать большие файлы целиком; иначе они открываются только для чтения до подтверждения.
+settings-hint-mica = Использовать полупрозрачный фон Windows Mica (после сохранения).
+settings-hint-tab_width = Ширина одной табуляции в пробелах (1–16).
+settings-hint-indent_tabs = Вставлять табуляции вместо пробелов по Tab.
+settings-hint-theme = Следовать теме системы или зафиксировать светлую/тёмную; сразу.
+settings-hint-lang = Язык интерфейса; auto следует системе, изменения применяются сразу.
+settings-hint-theme_name = Имя пакета темы; используется, когда включён «Включить пакет темы».
+settings-hint-theme_pack = Накладывает этот пакет темы на светлую/тёмную палитру, когда включён.
+settings-hint-brightness = Смещение яркости страницы (-20…20); 0 — без изменений.
+settings-hint-renderer = Сервер отрисовки, действует при следующем запуске: auto, glow, wgpu или software.
+settings-hint-font_file = Путь к пользовательскому шрифту (.ttf/.otf); пусто — встроенные шрифты.
+settings-hint-sidebar_open = Показывать боковую панель при открытии окна.
+settings-hint-sidebar_width = Ширина боковой панели в пикселях (140–480).
+settings-hint-tools = Названия кнопок панели инструментов через запятую; пусто — кнопки по умолчанию.
 
 # Shortcut recorder
 settings-shortcut-record = Записать

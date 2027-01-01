@@ -1,6 +1,7 @@
 //! The language-service section of the typed settings document.
 
-use super::{Settings, chosen, switch, text};
+use super::write::text;
+use super::{Settings, chosen, switch};
 use crate::configure::conf::{Setting, SettingValue};
 
 /// Shape of an `lsp.*` key; `None` means the key is not ours.
@@ -39,23 +40,26 @@ pub(super) fn apply(setting: &Setting, key: &str, out: &mut Settings) -> Option<
     Some(())
 }
 
-/// Write the section only when the reader changed something away from defaults.
+/// Write the section with every switch and its explanation, then the recorded custom entries.
 pub(super) fn render(settings: &Settings, out: &mut String) {
-    if settings.lsp_enabled
-        || !settings.lsp_inlay_hints
-        || settings.lsp_on_type_formatting
-        || !settings.lsp_semantic_colors
-        || !settings.lsp_servers.is_empty()
-        || !settings.lsp_approved.is_empty()
-    {
-        out.push_str(&format!("\n[{}]\n", crate::i18n::t("view-language-services")));
-        out.push_str(&format!("lsp.enabled = {}\n", settings.lsp_enabled));
-        out.push_str(&format!("lsp.inlay_hints = {}\n", settings.lsp_inlay_hints));
+    out.push_str(&format!("\n[{}]\n", crate::i18n::t("view-language-services")));
+    let switches = [
+        ("lsp.enabled", settings.lsp_enabled, "settings-hint-lsp-enabled"),
+        ("lsp.inlay_hints", settings.lsp_inlay_hints, "settings-hint-lsp-inlay_hints"),
+        (
+            "lsp.on_type_formatting",
+            settings.lsp_on_type_formatting,
+            "settings-hint-lsp-on_type_formatting",
+        ),
+        ("lsp.semantic_colors", settings.lsp_semantic_colors, "settings-hint-lsp-semantic_colors"),
+    ];
+    for (key, value, hint) in switches {
         out.push_str(&format!(
-            "lsp.on_type_formatting = {}\n",
-            settings.lsp_on_type_formatting
+            "{key} = {value}\n{key}.hint = {}\n",
+            crate::configure::conf::quote(&crate::i18n::t(hint))
         ));
-        out.push_str(&format!("lsp.semantic_colors = {}\n", settings.lsp_semantic_colors));
+    }
+    if !settings.lsp_servers.is_empty() || !settings.lsp_approved.is_empty() {
         for (language, command) in &settings.lsp_servers {
             text(out, &format!("lsp.server.{language}"), command);
         }

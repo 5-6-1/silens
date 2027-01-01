@@ -25,17 +25,30 @@ fn section_headings_are_a_courtesy_the_reader_skips() {
 
 #[test]
 fn a_pack_and_an_offset_survive_a_round_trip() {
-    let settings =
-        Settings { theme_name: Some("dracula".to_owned()), brightness: -7, ..Settings::default() };
+    let settings = Settings {
+        theme_pack: true,
+        theme_name: "dracula".to_owned(),
+        brightness: -7,
+        ..Settings::default()
+    };
     let reread = Settings::parse(&settings.render());
-    assert_eq!(reread.theme_name.as_deref(), Some("dracula"));
+    assert!(reread.theme_pack);
+    assert_eq!(reread.theme_name, "dracula");
     assert_eq!(reread.brightness, -7);
 }
 
 #[test]
-fn an_empty_pack_name_is_no_pack_and_the_default_file_keeps_it_empty() {
-    assert_eq!(Settings::parse("theme_name = \n").theme_name, None);
+fn an_empty_pack_name_stays_empty_and_a_named_pack_from_before_the_switch_stays_enabled() {
+    let empty = Settings::parse("theme_name = \n");
+    assert!(empty.theme_name.is_empty());
+    assert!(!empty.theme_pack);
     let reread = Settings::parse(&Settings::default().render());
-    assert_eq!(reread.theme_name, None);
+    assert!(reread.theme_name.is_empty());
+    assert!(!reread.theme_pack);
     assert_eq!(reread.brightness, Settings::default().brightness);
+    let legacy = Settings::parse("theme_name = dracula\n");
+    assert!(legacy.theme_pack, "a named pack without a switch keeps the pack in use");
+    assert_eq!(legacy.theme_name, "dracula");
+    let off = Settings::parse("theme_pack = false\ntheme_name = dracula\n");
+    assert!(!off.theme_pack, "an explicit switch wins over the legacy name rule");
 }

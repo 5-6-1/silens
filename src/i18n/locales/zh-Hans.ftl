@@ -477,6 +477,7 @@ settings-renderer = 渲染器
 settings-restart-note = 渲染器在下次启动时生效
 view-mica = 云母背景
 view-theme-name = 主题包
+view-theme-pack = 启用主题包
 view-font-file = 字体文件
 view-sidebar-open = 显示侧栏
 view-sidebar-width = 侧栏宽度
@@ -501,6 +502,29 @@ settings-note-keys = 快捷键在文档获得焦点时生效。修改后请**保
 settings-guide = 需要更多帮助？查看 [快速上手](https://github.com/5-6-1/silens/blob/main/README.zh-CN.md)、[完整文档](https://github.com/5-6-1/silens/blob/main/docs/README.md)；遇到问题可以[提交反馈](https://github.com/5-6-1/silens/issues)。
 settings-line-error = 第 { $line } 行：{ $message }
 settings-required-missing = 缺少必填设置：{ $name }
+
+settings-hint-key_mode = 按键处理模式：normal 为默认绑定，helix 增加 Helix 风格选择。
+settings-hint-lsp-enabled = 语言服务总开关；每个项目仍需单独授权。
+settings-hint-lsp-inlay_hints = 显示语言服务器给出的推断类型与参数名。
+settings-hint-lsp-on_type_formatting = 输入时请语言服务器格式化文档。
+settings-hint-lsp-semantic_colors = 使用语言服务器的语义信息给记号着色。
+settings-hint-font_size = 字号（像素，6–96），修改立即生效。
+settings-hint-font = 预设字体族序号（0–3），修改立即生效。
+settings-hint-wrap = 长行自动换行而不是横向滚动；立即生效。
+settings-hint-auto_load_large = 自动整份载入大文件；关闭时先以只读打开并等待确认。
+settings-hint-mica = 使用 Windows 云母半透明背景（保存后生效）。
+settings-hint-tab_width = 一个制表符显示为多少个空格宽（1–16）。
+settings-hint-indent_tabs = 按 Tab 时插入制表符而不是空格。
+settings-hint-theme = 跟随系统主题，或强制浅色/深色；立即生效。
+settings-hint-lang = 界面语言；auto 跟随系统，修改立即生效。
+settings-hint-theme_name = 主题包名称；仅在启用主题包时使用。
+settings-hint-theme_pack = 启用后在浅色/深色调色板上叠加该主题包。
+settings-hint-brightness = 页面亮度偏移（-20 到 20）；0 表示不变。
+settings-hint-renderer = 渲染后端，下次启动生效：auto、glow、wgpu 或 software。
+settings-hint-font_file = 自定义字体文件（.ttf/.otf）路径；留空使用内置字体。
+settings-hint-sidebar_open = 窗口打开时显示侧栏。
+settings-hint-sidebar_width = 侧栏宽度（像素，140–480）。
+settings-hint-tools = 工具栏按钮名称，用逗号分隔；留空使用默认按钮。
 
 # Shortcut recorder
 settings-shortcut-record = 录制

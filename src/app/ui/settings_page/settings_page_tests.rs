@@ -4,7 +4,7 @@ use egui::{Pos2, Rect, vec2};
 
 fn frame(ctx: &egui::Context, app: &mut crate::App, events: Vec<egui::Event>) -> egui::FullOutput {
     let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 1600.0))),
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 2400.0))),
         focused: true,
         events,
         ..Default::default()
@@ -70,9 +70,8 @@ fn the_body_shows_the_documents_sections_and_controls() {
         for gone in ["Reload settings", "Restore defaults", "Search settings"] {
             assert!(!labels.iter().any(|label| label == gone), "old chrome {gone}: {labels:?}");
         }
-        // The first sections appear as both a heading and a directory entry. The shortcuts make
-        // the page taller than the test viewport, so Configuration's heading is below the fold;
-        // its directory entry still proves the section is part of the document.
+        // The first sections appear as both a heading and a directory entry; the viewport is tall
+        // enough to paint the Keyboard rows below the introductory note.
         for heading in ["Editor", "Window", "Keyboard"] {
             assert_eq!(
                 labels.iter().filter(|label| *label == heading).count(),

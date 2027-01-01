@@ -4,8 +4,9 @@
 //! file in a `themes` folder beside `settings.conf` whose colour overrides are laid over the
 //! active base palette. The folder is read when the 主题 menu asks for names, so a file dropped
 //! in while the window is open shows up without a relaunch. `Choice` pairs a light/dark mode
-//! with an optional pack and a brightness level; a missing named pack falls back to the built-in
-//! palette rather than to no colours at all.
+//! with an optional pack and a brightness level; a pack the settings enable is checked when it is
+//! loaded, and a missing or unreadable one falls back to the built-in palette rather than to no
+//! colours at all.
 //!
 //! The state lives here, next to the packs that produce it, and `theme` re-exports it: drawing
 //! code asks `theme::active()` and never sees this file.
@@ -34,7 +35,8 @@ impl Choice {
     pub fn from_settings(settings: &Settings) -> Self {
         Self {
             theme: settings.theme.clone(),
-            pack: settings.theme_name.clone(),
+            pack: (settings.theme_pack && available(&settings.theme_name))
+                .then(|| settings.theme_name.trim().to_owned()),
             brightness: settings.brightness,
         }
     }
@@ -47,6 +49,14 @@ impl Choice {
             _ => !crate::theme::system_prefers_light(),
         }
     }
+}
+
+/// Whether a pack name resolves to colour overrides right now: a built-in pack or a readable
+/// file in the themes folder. A name that does not is not used, so a removed pack cannot leave
+/// the palette half applied.
+pub fn available(name: &str) -> bool {
+    let name = name.trim();
+    !name.is_empty() && !overrides(name).is_empty()
 }
 
 /// The folder that holds theme packs: `themes` beside `settings.conf`.

@@ -31,7 +31,7 @@ pub(crate) fn set_text(field: &Field, settings: &mut Settings, text: &str) -> Re
         }
         FieldKind::Choice(set) => {
             let valid = match set {
-                ChoiceSet::Theme | ChoiceSet::ThemeName => true,
+                ChoiceSet::Theme => true,
                 ChoiceSet::Language => {
                     value.is_empty() || value == "auto" || {
                         crate::i18n::Locale::from_code(value).is_some()

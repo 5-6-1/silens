@@ -1,6 +1,7 @@
 //! Dynamic sections written after the built-in settings fields.
 
-use super::{Settings, choice, lsp, text};
+use super::write::{choice, text};
+use super::{Settings, lsp};
 use crate::configure::conf;
 
 pub(super) fn write(settings: &Settings, out: &mut String) {

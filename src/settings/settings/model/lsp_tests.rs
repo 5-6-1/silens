@@ -2,12 +2,38 @@
 
 use super::super::{parse, render};
 use super::super::super::Settings;
+use crate::configure::conf::{ConfigDocument, Item};
 
 #[test]
-fn defaults_do_not_emit_a_language_service_section() {
+fn defaults_write_the_language_service_section_without_custom_entries() {
     let text = render(&Settings::default());
-    assert!(!text.contains("lsp.enabled"));
-    assert!(!text.contains("[语言服务]"));
+    for line in [
+        "lsp.enabled = false",
+        "lsp.inlay_hints = true",
+        "lsp.on_type_formatting = false",
+        "lsp.semantic_colors = true",
+    ] {
+        assert!(text.contains(line), "{line} missing:\n{text}");
+    }
+    for hint in [
+        "settings-hint-lsp-enabled",
+        "settings-hint-lsp-inlay_hints",
+        "settings-hint-lsp-on_type_formatting",
+        "settings-hint-lsp-semantic_colors",
+    ] {
+        assert!(text.contains(&crate::i18n::t(hint)), "{hint} missing:\n{text}");
+    }
+    let dynamic: Vec<String> = ConfigDocument::parse(&text)
+        .sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .filter_map(|item| match item {
+            Item::Setting(setting) => Some(setting.key.clone()),
+            _ => None,
+        })
+        .filter(|key| key.starts_with("lsp.server.") || key.starts_with("lsp.approved."))
+        .collect();
+    assert!(dynamic.is_empty(), "{dynamic:?}\n{text}");
 }
 
 #[test]

@@ -6,7 +6,7 @@
 //! [`super::fields::FieldId`]; its spelling is only presentation.
 
 use super::Settings;
-use super::fields::{self, ChoiceSet, Field, FieldId, FieldKind, Value};
+use super::fields::{self, Field, FieldId, FieldKind, Value};
 use crate::configure::conf::Setting;
 use crate::i18n::{self, Locale};
 
@@ -39,16 +39,12 @@ fn option_label(field: &Field, code: &str, locale: Locale) -> String {
     }
 }
 
-/// The option codes a new choice offers. An installed theme pack keeps its own name, and the
-/// empty entry means "no pack" only for old files: new choices do not offer a blank option.
+/// The option codes a new choice offers.
 pub(super) fn codes(field: &Field) -> Vec<String> {
     let FieldKind::Choice(set) = field.kind else {
         return Vec::new();
     };
     fields::options(set)
-        .into_iter()
-        .filter(|code| !(set == ChoiceSet::ThemeName && code.is_empty()))
-        .collect()
 }
 
 /// Option words in a reader's language, in the same order as [`codes`].
@@ -66,7 +62,7 @@ fn option_code(field: &Field, word: &str) -> Option<String> {
     }) {
         return Some(code);
     }
-    if set == ChoiceSet::ThemeName { Some(word.to_owned()) } else { None }
+    None
 }
 
 /// Turn one parsed document value into the typed value the rest of the app already uses.
@@ -89,11 +85,7 @@ pub(super) fn from_setting(field: &Field, setting: &Setting) -> Option<Value> {
         }
         (FieldKind::Choice(set), crate::configure::conf::SettingValue::Choice(options)) => {
             let Some(word) = setting.now.clone().or_else(|| options.first().cloned()) else {
-                return Some(Value::Text(if *set == ChoiceSet::ThemeName {
-                    String::new()
-                } else {
-                    fields::options(*set).first().cloned().unwrap_or_default()
-                }));
+                return Some(Value::Text(fields::options(*set).first().cloned().unwrap_or_default()));
             };
             Value::Text(option_code(field, &word)?)
         }

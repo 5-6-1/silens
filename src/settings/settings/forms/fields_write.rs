@@ -5,6 +5,12 @@ use crate::configure::conf::{self, Pick};
 use crate::settings::settings::words;
 
 fn choice(field: &Field, out: &mut String, key: &str, current: &str) {
+    if current.is_empty() {
+        // A choice with no selection is written as an empty value: a list of options with a
+        // blank `.now` would offer an empty choice.
+        out.push_str(&format!("{key} = {}\n", conf::quote(current)));
+        return;
+    }
     let codes = words::codes(field);
     let labels = words::options(field, crate::i18n::current());
     let word = codes
@@ -24,18 +30,9 @@ fn choice(field: &Field, out: &mut String, key: &str, current: &str) {
     ));
 }
 
-/// Append one field's line, or nothing when it holds an omitted default.
+/// Append one field's line. Defaults are written out too, so the file lists every setting.
 pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
     let value = super::read(field, settings);
-    if !field.always {
-        let default = super::read(field, &Settings::default());
-        let untouched = matches!((&value, &default), (Value::Bool(a), Value::Bool(b)) if a == b)
-            || matches!((&value, &default), (Value::Number(a), Value::Number(b)) if a == b)
-            || matches!((&value, &default), (Value::Text(a), Value::Text(b)) if a == b);
-        if untouched {
-            return;
-        }
-    }
     let key = &words::label(field, crate::i18n::current());
     match (&field.kind, value) {
         (FieldKind::Switch, Value::Bool(value)) => {
@@ -56,10 +53,13 @@ pub(crate) fn write_line(field: &Field, settings: &Settings, out: &mut String) {
     }
 }
 
-/// Append the hints that belong to a field just written: placeholder, picker, folder/file choice.
-/// They are properties of the same key, not settings of their own, and never change its value.
+/// Append the hints that belong to a field just written: the hover explanation, placeholder,
+/// range, unit, picker, folder/file choice. They are properties of the same key, not settings
+/// of their own, and never change its value.
 pub(crate) fn write_hints(field: &Field, out: &mut String) {
     let key = &words::label(field, crate::i18n::current());
+    let hint = crate::i18n::t(&format!("settings-hint-{}", field.key));
+    out.push_str(&format!("{}.hint = {}\n", key, conf::quote(&hint)));
     if let FieldKind::Number { min, max, step } = field.kind {
         for (suffix, value) in [("min", min), ("max", max), ("step", step)] {
             out.push_str(&format!("{key}.{suffix} = {}\n", conf::number_literal(value)));

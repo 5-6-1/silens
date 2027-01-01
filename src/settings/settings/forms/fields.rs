@@ -1,8 +1,9 @@
 //! The window's own settings as typed declarations.
 //!
 //! One table says what every built-in field is called in the file, what shape its value has, its
-//! range or option list, and whether an untouched default is written out. The table supplies this
-//! metadata, while `read` and `write` below still map each `FieldId` explicitly to `Settings`.
+//! range or option list, and whether an untouched value is a required preference. The table
+//! supplies this metadata, while `read` and `write` below still map each `FieldId` explicitly to
+//! `Settings`.
 //! Settings owned by a configuration (`rule.*`, typography) and session state are dynamic and
 //! stay in `typed.rs`.
 
@@ -20,6 +21,7 @@ pub(crate) enum FieldId {
     IndentTabs,
     Theme,
     Lang,
+    ThemePack,
     ThemeName,
     Brightness,
     Renderer,
@@ -32,7 +34,6 @@ pub(crate) enum FieldId {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ChoiceSet {
     Theme,
-    ThemeName,
     Language,
     Renderer,
 }
@@ -56,7 +57,7 @@ pub(crate) struct Field {
     pub(crate) id: FieldId,
     pub(crate) key: &'static str,
     pub(crate) kind: FieldKind,
-    /// False means an untouched default is left out of the file, as the hand-written writer did.
+    /// Whether an untouched value is a required preference on the settings page.
     always: bool,
     label_key: &'static str,
     group: u8,
@@ -106,10 +107,6 @@ impl Field {
     }
     const fn view(mut self) -> Self {
         self.view = true;
-        self
-    }
-    const fn optional(mut self) -> Self {
-        self.always = false;
         self
     }
     const fn whole(mut self, whole: bool) -> Self {
@@ -187,11 +184,11 @@ pub(crate) const ALL: &[Field] = &[
         .named("view-language")
         .in_group(2)
         .view(),
-    choice_field(FieldId::ThemeName, "theme_name", ChoiceSet::ThemeName)
+    switch(FieldId::ThemePack, "theme_pack", true).named("view-theme-pack").in_group(0).view(),
+    text_always(FieldId::ThemeName, "theme_name")
         .named("view-theme-name")
         .in_group(0)
-        .view()
-        .optional(),
+        .view(),
     number(FieldId::Brightness, "brightness", -20.0, 20.0, 1.0, false)
         .named("view-brightness")
         .in_group(0)
@@ -247,11 +244,6 @@ pub(crate) fn find(key: &str) -> Option<&'static Field> {
 pub(crate) fn options(set: ChoiceSet) -> Vec<String> {
     match set {
         ChoiceSet::Theme => ["system", "light", "dark"].map(str::to_owned).to_vec(),
-        ChoiceSet::ThemeName => {
-            let mut out = vec![String::new()];
-            out.extend(crate::theme::pack_names());
-            out
-        }
         ChoiceSet::Language => {
             let mut out = vec!["auto".to_owned()];
             out.extend(crate::i18n::ALL.iter().map(|locale| locale.code().to_owned()));
@@ -272,7 +264,8 @@ pub(crate) fn read(field: &Field, settings: &Settings) -> Value {
         FieldId::IndentTabs => Value::Bool(settings.indent_tabs),
         FieldId::Theme => Value::Text(settings.theme.clone()),
         FieldId::Lang => Value::Text(settings.lang.clone()),
-        FieldId::ThemeName => Value::Text(settings.theme_name.clone().unwrap_or_default()),
+        FieldId::ThemePack => Value::Bool(settings.theme_pack),
+        FieldId::ThemeName => Value::Text(settings.theme_name.clone()),
         FieldId::Brightness => Value::Number(f64::from(settings.brightness)),
         FieldId::Renderer => Value::Text(settings.renderer.clone()),
         FieldId::FontFile => Value::Text(settings.font_file.clone().unwrap_or_default()),
@@ -325,9 +318,8 @@ pub(crate) fn write(field: &Field, settings: &mut Settings, value: Value) -> boo
         (FieldId::IndentTabs, Value::Bool(value)) => settings.indent_tabs = value,
         (FieldId::Theme, Value::Text(value)) => settings.theme = value,
         (FieldId::Lang, Value::Text(value)) => settings.lang = value,
-        (FieldId::ThemeName, Value::Text(value)) => {
-            settings.theme_name = (!value.is_empty()).then_some(value);
-        }
+        (FieldId::ThemePack, Value::Bool(value)) => settings.theme_pack = value,
+        (FieldId::ThemeName, Value::Text(value)) => settings.theme_name = value,
         (FieldId::Brightness, Value::Number(value)) => settings.brightness = value as i32,
         (FieldId::Renderer, Value::Text(value)) => settings.renderer = value,
         (FieldId::FontFile, Value::Text(value)) => {

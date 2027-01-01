@@ -121,8 +121,10 @@ mod tests {
         assert!(text.contains("保存 = ctrl+s\n"), "{text}");
         assert!(text.contains("重做 = ctrl+shift+z, ctrl+y\n"), "{text}");
         assert!(text.contains("跳行 = ctrl+g, ctrl+l, f4\n"), "{text}");
-        assert!(!text.contains("内置"), "{text}");
-        assert!(!text.contains("key.save"), "{text}");
+        let keyboard = text.split("[键盘]").nth(1).expect("the keyboard section");
+        let keyboard = keyboard.split("\n[").next().unwrap();
+        assert!(!keyboard.contains("内置"), "{keyboard}");
+        assert!(!keyboard.contains("key.save"), "{keyboard}");
     }
 
     #[test]

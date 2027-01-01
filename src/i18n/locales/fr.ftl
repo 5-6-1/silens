@@ -575,6 +575,7 @@ menu-file-reload_settings = Recharger les paramètres
 menu-file-restore_defaults = Restaurer les paramètres par défaut
 view-mica = Arrière-plan Mica
 view-theme-name = Pack de thème
+view-theme-pack = Activer le pack de thème
 view-font-file = Fichier de police
 view-sidebar-open = Afficher la barre latérale
 view-sidebar-width = Largeur de la barre latérale
@@ -593,6 +594,29 @@ settings-note-keys = Les raccourcis s’appliquent lorsqu’un document a le foc
 settings-guide = Besoin d’aide ? Consultez [Premiers pas](https://github.com/5-6-1/silens/blob/main/README.md), la [documentation](https://github.com/5-6-1/silens/blob/main/docs/README.md) ou [signalez un problème](https://github.com/5-6-1/silens/issues).
 settings-line-error = Ligne { $line } : { $message }
 settings-required-missing = Paramètre obligatoire manquant : { $name }
+
+settings-hint-key_mode = Mode de clavier : normal utilise les liaisons par défaut, helix ajoute la sélection façon Helix.
+settings-hint-lsp-enabled = Interrupteur global des services de langue ; chaque projet reste approuvé séparément.
+settings-hint-lsp-inlay_hints = Affiche les types et noms de paramètres déduits par le serveur de langue.
+settings-hint-lsp-on_type_formatting = Demander au serveur de langue de formater le document pendant la saisie.
+settings-hint-lsp-semantic_colors = Colorer les jetons selon les informations sémantiques du serveur de langue.
+settings-hint-font_size = Taille de police en pixels (6–96) ; appliquée immédiatement.
+settings-hint-font = Index de la police prédéfinie (0–3) ; appliqué immédiatement.
+settings-hint-wrap = Renvoie les longues lignes au lieu de défiler horizontalement ; immédiat.
+settings-hint-auto_load_large = Charge entièrement les gros fichiers automatiquement ; sinon ils s’ouvrent en lecture seule jusqu’à confirmation.
+settings-hint-mica = Utilise l’arrière-plan translucide Mica de Windows (à l’enregistrement).
+settings-hint-tab_width = Largeur d’une tabulation en espaces (1–16).
+settings-hint-indent_tabs = Insère des tabulations au lieu d’espaces avec la touche Tab.
+settings-hint-theme = Suit le thème du système ou force clair/sombre ; immédiat.
+settings-hint-lang = Langue de l’interface ; auto suit le système, les changements sont immédiats.
+settings-hint-theme_name = Nom du pack de thème ; utilisé quand « Activer le pack de thème » est activé.
+settings-hint-theme_pack = Applique ce pack de thème sur la palette claire/sombre lorsqu'il est activé.
+settings-hint-brightness = Décalage de luminosité (-20 à 20) ; 0 laisse inchangé.
+settings-hint-renderer = Moteur de rendu, effectif au prochain lancement : auto, glow, wgpu ou software.
+settings-hint-font_file = Chemin d’une police personnalisée (.ttf/.otf) ; vide utilise les polices intégrées.
+settings-hint-sidebar_open = Affiche la barre latérale à l’ouverture de la fenêtre.
+settings-hint-sidebar_width = Largeur de la barre latérale en pixels (140–480).
+settings-hint-tools = Noms des boutons de la barre d’outils séparés par des virgules ; vide utilise les boutons par défaut.
 
 # Shortcut recorder
 settings-shortcut-record = Enregistrer

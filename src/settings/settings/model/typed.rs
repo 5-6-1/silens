@@ -8,7 +8,7 @@
 
 use super::Settings;
 use super::fields::{self, FieldId};
-use crate::configure::conf::{self, ConfigDocument, Item, Setting, SettingValue};
+use crate::configure::conf::{ConfigDocument, Item, Setting, SettingValue};
 use std::path::PathBuf;
 
 #[path = "required.rs"]
@@ -22,6 +22,10 @@ mod extras;
 pub(super) use required::parse_checked;
 
 use crate::configure::conf::TYPED_HEADER as HEADER;
+
+#[path = "typed_write.rs"]
+mod write;
+pub(super) use write::{render, render_settings};
 
 pub(super) fn is_typed(text: &str) -> bool {
     text.trim_start().starts_with(HEADER)
@@ -172,6 +176,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
     let mut out = Settings::default();
     let mut size_set = false;
     let mut font_set = false;
+    let mut theme_pack_set = false;
     for section in &document.sections {
         for item in &section.items {
             let Item::Setting(setting) = item else {
@@ -190,6 +195,7 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
                 }
                 size_set |= field.id == FieldId::FontSize;
                 font_set |= field.id == FieldId::Font;
+                theme_pack_set |= field.id == FieldId::ThemePack;
                 continue;
             }
             if shortcuts::named(key).is_some() {
@@ -263,69 +269,13 @@ pub(super) fn parse(text: &str) -> Option<Settings> {
             }
         }
     }
+    // Files written before the switch existed enabled a pack by naming one.
+    if !theme_pack_set && !out.theme_name.is_empty() {
+        out.theme_pack = true;
+    }
     out.migrate_typography(size_set, font_set);
     out.sanitize_stale();
     Some(out)
-}
-
-fn text(out: &mut String, key: &str, value: &str) {
-    out.push_str(&format!("{key} = {}\n", conf::quote(value)));
-}
-
-fn choice(out: &mut String, key: &str, fixed: &[String], current: &str) {
-    let mut options = fixed.to_vec();
-    if !options.iter().any(|option| option == current) {
-        options.push(current.to_owned());
-    }
-    let list: Vec<String> = options.iter().map(|option| conf::quote(option)).collect();
-    out.push_str(&format!("{key} = [{}]\n{key}.now = {}\n", list.join(", "), conf::quote(current)));
-}
-
-fn rendered(settings: &Settings, keep: impl Fn(FieldId) -> bool) -> String {
-    let mut out = String::from(HEADER);
-    for (index, group) in fields::GROUPS.iter().enumerate() {
-        let mine = || {
-            fields::ALL
-                .iter()
-                .filter(|field| fields::group_of(field.id) == *group && keep(field.id))
-        };
-        // The keyboard group keeps its note even before the new action-name keys own fields.
-        if !mine().any(|_| true) && *group != fields::GROUPS[3] {
-            continue;
-        }
-        out.push_str(&format!("\n\n[{}]\n", crate::i18n::t(group)));
-        super::notes::write(&mut out, index);
-        for field in mine() {
-            let before = out.len();
-            fields::write_line(field, settings, &mut out);
-            if out.len() > before {
-                fields::write_hints(field, &mut out);
-            }
-            if field.id == FieldId::Renderer && settings.software_adapter {
-                text(&mut out, "adapter", "software");
-            }
-        }
-        if *group == fields::GROUPS[3] {
-            shortcuts::write(&mut out, settings);
-            if settings.key_mode == crate::settings::KeyMode::Helix {
-                let modes = ["normal", "helix"].map(str::to_owned).to_vec();
-                choice(&mut out, "key.mode", &modes, "helix");
-            }
-        }
-    }
-    extras::write(settings, &mut out);
-    super::notes::write_guide(&mut out);
-    out
-}
-
-/// Every built-in field (tests, diagnostics and the in-memory view of the whole configuration).
-pub(super) fn render(settings: &Settings) -> String {
-    rendered(settings, |_| true)
-}
-
-/// Only the fields a settings draft owns; the immediate view state has its own file.
-pub(super) fn render_settings(settings: &Settings) -> String {
-    rendered(settings, |id| !fields::immediate(id))
 }
 
 /// Whether a saved shortcut names an action this build still has.
@@ -336,3 +286,7 @@ pub(crate) fn is_known_action(name: &str) -> bool {
 #[cfg(test)]
 #[path = "typed_tests.rs"]
 mod typed_tests;
+
+#[cfg(test)]
+#[path = "typed_view_tests.rs"]
+mod typed_view_tests;

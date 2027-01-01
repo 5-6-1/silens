@@ -7,19 +7,23 @@ fn an_english_file_is_written_in_english_and_reads_back_in_chinese() {
         font_size: 17.5,
         theme: "dark".to_owned(),
         lang: "en".to_owned(),
-        theme_name: Some("Material Oceanic".to_owned()),
+        theme_pack: true,
+        theme_name: "Material Oceanic".to_owned(),
         renderer: "wgpu".to_owned(),
         ..Settings::default()
     };
     let text = with_locale(Locale::En, || settings.render());
+    let size_hint = with_locale(Locale::En, || crate::i18n::t("settings-hint-font_size"));
+    let size_hint = crate::configure::conf::quote(&size_hint);
     assert!(
-        text.contains(
-            "Size = 17.5\nSize.min = 6\nSize.max = 96\nSize.step = 1\nSize.unit = \"px\""
-        ),
+        text.contains(&format!(
+            "Size = 17.5\nSize.hint = {size_hint}\nSize.min = 6\nSize.max = 96\nSize.step = 1\nSize.unit = \"px\""
+        )),
         "{text}"
     );
     assert!(text.contains("Theme = [Follow the system, Light, Dark]\nTheme.now = Dark"), "{text}");
-    assert!(text.contains("Theme pack.now = Material Oceanic"), "{text}");
+    assert!(text.contains("Enable theme pack = true"), "{text}");
+    assert!(text.contains("Theme pack = \"Material Oceanic\""), "{text}");
     assert!(text.contains("Renderer.now = wgpu"), "{text}");
     assert!(text.contains("Interface language.now = English"), "{text}");
     assert!(!text.contains("font_size") && !text.contains("theme_name"), "{text}");
@@ -27,7 +31,8 @@ fn an_english_file_is_written_in_english_and_reads_back_in_chinese() {
     assert_eq!(back.font_size, 17.5);
     assert_eq!(back.theme, "dark");
     assert_eq!(back.lang, "en");
-    assert_eq!(back.theme_name.as_deref(), Some("Material Oceanic"));
+    assert!(back.theme_pack);
+    assert_eq!(back.theme_name, "Material Oceanic");
     assert_eq!(back.renderer, "wgpu");
 }
 
@@ -44,16 +49,23 @@ fn every_translated_name_finds_its_own_field_and_no_other() {
 }
 
 #[test]
-fn a_theme_pack_without_a_selection_is_not_written_and_none_is_offered() {
+fn a_theme_pack_without_a_selection_stays_empty_and_the_switch_stays_off() {
     let text = with_locale(Locale::En, || Settings::default().render());
-    assert!(!text.contains("Theme pack ="), "{text}");
-    let field = fields::ALL.iter().find(|field| field.id == FieldId::ThemeName).unwrap();
-    assert!(!options(field, Locale::En).iter().any(|word| word.is_empty()));
+    assert!(text.contains("Enable theme pack = false\n"), "{text}");
+    assert!(text.contains("Theme pack = \"\"\n"), "{text}");
+    assert!(text.contains("Theme pack.hint = "), "{text}");
+    let back = Settings::parse(&text);
+    assert!(!back.theme_pack);
+    assert!(back.theme_name.is_empty());
     let chosen = with_locale(Locale::En, || {
-        Settings { theme_name: Some("my pack".to_owned()), ..Settings::default() }.render()
+        Settings { theme_pack: true, theme_name: "my pack".to_owned(), ..Settings::default() }
+            .render()
     });
-    assert!(chosen.contains("Theme pack.now = my pack"), "{chosen}");
-    assert_eq!(Settings::parse(&chosen).theme_name.as_deref(), Some("my pack"));
+    assert!(chosen.contains("Enable theme pack = true"), "{chosen}");
+    assert!(chosen.contains("Theme pack = \"my pack\""), "{chosen}");
+    let back = Settings::parse(&chosen);
+    assert!(back.theme_pack);
+    assert_eq!(back.theme_name, "my pack");
 }
 
 #[test]

@@ -285,11 +285,12 @@ impl App {
 
 /// Whether changing this setting repaints the whole look rather than just the text.
 ///
-/// The mode, the pack name and the brightness each move every colour in the window, so the next
+/// The mode, the pack switch, the pack name and the brightness each move every colour in the
+/// window, so the next
 /// frame has to install the palette again. Missing one of them is invisible in a test that only
 /// reads the settings back: the file says `Material Palenight` while the page stays as it was.
 fn repaints_the_look(key: &str) -> bool {
-    matches!(key, "theme" | "theme_name" | "brightness")
+    matches!(key, "theme" | "theme_pack" | "theme_name" | "brightness")
 }
 
 /// What a value this build can hold looks like, for the keys where a range is the whole story.
@@ -330,7 +331,7 @@ mod look_tests {
 
     #[test]
     fn every_setting_that_moves_the_colours_repaints_the_look() {
-        for key in ["theme", "theme_name", "brightness"] {
+        for key in ["theme", "theme_pack", "theme_name", "brightness"] {
             assert!(repaints_the_look(key), "{key} changes the look and must install it");
         }
         for key in ["size", "wrap", "tab_width"] {

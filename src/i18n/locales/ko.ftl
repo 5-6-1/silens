@@ -481,6 +481,7 @@ menu-file-reload_settings = 설정 다시 불러오기
 menu-file-restore_defaults = 기본 설정으로 복원
 view-mica = Mica 배경
 view-theme-name = 테마 팩
+view-theme-pack = 테마 팩 사용
 view-font-file = 글꼴 파일
 view-sidebar-open = 사이드바 표시
 view-sidebar-width = 사이드바 너비
@@ -499,6 +500,29 @@ settings-note-keys = 단축키는 문서에 포커스가 있을 때 적용됩니
 settings-guide = 도움이 더 필요하신가요? [시작하기](https://github.com/5-6-1/silens/blob/main/README.md), [문서](https://github.com/5-6-1/silens/blob/main/docs/README.md)를 읽거나 [문제를 알려 주세요](https://github.com/5-6-1/silens/issues).
 settings-line-error = { $line }번째 줄: { $message }
 settings-required-missing = 필수 설정이 없습니다: { $name }
+
+settings-hint-key_mode = 키 처리 모드: normal은 기본 바인딩, helix는 Helix식 선택을 추가합니다.
+settings-hint-lsp-enabled = 언어 서비스 전체 스위치입니다. 프로젝트별 승인은 따로 필요합니다.
+settings-hint-lsp-inlay_hints = 언어 서버가 추론한 형식과 매개변수 이름을 표시합니다.
+settings-hint-lsp-on_type_formatting = 입력하는 동안 언어 서버에 문서 서식을 요청합니다.
+settings-hint-lsp-semantic_colors = 언어 서버의 의미 정보로 토큰에 색을 입힙니다.
+settings-hint-font_size = 글자 크기(픽셀, 6–96). 즉시 적용됩니다.
+settings-hint-font = 프리셋 글꼴 번호(0–3). 즉시 적용됩니다.
+settings-hint-wrap = 긴 줄을 가로 스크롤 대신 줄 바꿈합니다. 즉시 적용됩니다.
+settings-hint-auto_load_large = 큰 파일을 자동으로 통째로 불러옵니다. 끄면 확인할 때까지 읽기 전용으로 엽니다.
+settings-hint-mica = Windows Mica 반투명 배경을 사용합니다(저장 후 적용).
+settings-hint-tab_width = 탭 하나가 차지하는 공백 수(1–16).
+settings-hint-indent_tabs = Tab을 누를 때 공백 대신 탭 문자를 넣습니다.
+settings-hint-theme = 시스템 테마를 따르거나 밝게/어둡게 고정합니다. 즉시 적용됩니다.
+settings-hint-lang = 표시 언어. auto는 시스템을 따르며 변경은 즉시 적용됩니다.
+settings-hint-theme_name = 테마 팩 이름. 테마 팩 사용을 켰을 때만 쓰입니다.
+settings-hint-theme_pack = 켜면 이 테마 팩을 밝은/어두운 색 구성 위에 적용합니다.
+settings-hint-brightness = 페이지 밝기 보정(-20~20). 0이면 변경 없음.
+settings-hint-renderer = 렌더링 백엔드, 다음 시작에 적용: auto, glow, wgpu, software.
+settings-hint-font_file = 사용자 지정 글꼴 파일(.ttf/.otf) 경로. 비우면 기본 글꼴을 씁니다.
+settings-hint-sidebar_open = 창을 열 때 사이드바를 표시합니다.
+settings-hint-sidebar_width = 사이드바 너비(픽셀, 140–480).
+settings-hint-tools = 표시할 도구 모음 단추 이름을 쉼표로 구분. 비우면 기본 단추를 씁니다.
 
 # Shortcut recorder
 settings-shortcut-record = 기록
