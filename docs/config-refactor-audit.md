@@ -160,3 +160,14 @@
 结果：全程**没有任何 `ConsoleWindowClass`**（本进程与 `reg.exe` 均无）；`Winit Thread Event Target` 13×13 工具窗与 `IME`/`wgpu Device Class`/`MSCTFIME UI` 均隐藏或工具窗；主窗 `Window Class`/`Silens` 1523ms 以隐藏态创建（575×695），4768ms 才可见，期间无可见的中间尺寸。对照修复前同法实测：控制台窗口约 1ms 可见闪烁（1645→1785ms 消失）与 `reg.exe` 控制台窗口（2076→2170ms）。
 
 CLI 回归：`Start-Process target/debug/silens.exe --cmd help -RedirectStandardOutput` 实测 exit 0、文件内容为完整 usage。质量门：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 零告警，`cargo test` 1985 passed / 2 ignored（含新 `console_tests` 3 项）。
+
+### 语言服务会话恢复与界面修复（2027-01-01，`dd652c4`）
+
+用户反馈（四项）：自定义命令选项点击即闪回；底部进度常停在 `Roots Scanned 93%`；Windows 窗口图标仍是默认应用程序图标；语言服务功能大量失效且视图菜单的“语言服务”行应移除。
+
+1. **LSP 交互全部失效的根因**：真实 exe 探针显示 `--cmd lsp` 已报告 `Ready`、hover 请求也有返回，但窗口不弹。追踪发现 `App::take_lsp_session` 借出时把槽替换为 `checked_out=true` 的占位，而归还的 `put_lsp_session` 经 `DocumentTool::lsp_session_mut` 查找槽位，该函数会过滤 `checked_out`，找不到便把会话丢弃；一次借出后该标签的 `LspSession` 永久消失，补全、悬停、跳转、重命名全部无状态可用。修复：新增 `DocumentTool::lsp_session_slot_mut(id)`（不过滤占位），`put_lsp_session` 改用它；回归测试 `a_checked_out_language_session_returns_to_its_tab`（`src/app/view/render/instance/tests/session_state_tests.rs`）。修复后隔离 debug exe 探针验证 hover 弹窗与 F12 跳转恢复可用。
+2. **自定义命令闪回**：该行是否显示输入框取决于 `config.servers` 是否已有该语言，旧代码点击“自定义命令”只改局部变量。`src/lsp/config.rs::choose_custom_command` 在点击时立即把 `command(language)`（或检测到的命令）写入 `servers` 并返回作为 `command_draft`，弹窗调用后立即 `save()`；单测 `choosing_a_custom_command_is_recorded_at_once`（`src/lsp/lsp_host_tests.rs`）。
+3. **视图菜单去重**：`menu_view.rs` 删除“语言服务”行；配置弹窗（开关、批准、齿轮设置）与状态栏语言服务标记（打开诊断面板）保留；`gui_menu_tests.rs` 断言视图菜单不含“语言服务”。
+4. **Windows 任务栏图标**：GPU 路径（eframe）通过 `renderer::app_icon()` 设图标；`--software` 的 winit 路径未设置窗口图标。`app_icon` 改为 `pub(crate)`，软件外壳创建窗口时 `with_window_icon`；创建窗口属性代码抽到 `src/runtime/software_window.rs` 以守 350 行预算。
+5. **进度 93% 复核**：隔离 profile 打开 `D:\CS\Rust\iostream\src\out_stream.rs` 轮询 `--cmd lsp` 实测：3.1s enabled → 4.8s Fetching → 8.2s `Roots Scanned 93%` → 9.9s `Building compile-time-deps` → 11.7s Ready。该进度条是 rust-analyzer 自身 `$/progress` 中间态，本机约 3.5 秒后自行推进，未复现永久停滞；应用侧 `events_progress.rs` 在 `end` 时清除并在无剩余进度时置 Ready。若再出现，需在卡住时抓 `--cmd lsp` 输出确认停在哪一步（多半受项目依赖缓存与 `cargo metadata` 影响）。
+6. 质量门：`cargo fmt --check` 通过；`cargo clippy --all-targets -- -D warnings` 零告警；`cargo test` 1987 passed / 0 failed / 2 ignored（另 9 集成）。
