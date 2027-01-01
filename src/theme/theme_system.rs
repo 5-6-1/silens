@@ -10,6 +10,8 @@
 pub fn system_prefers_light() -> bool {
     #[cfg(windows)]
     {
+        // CREATE_NO_WINDOW: the startup theme query must not flash a console of its own.
+        use std::os::windows::process::CommandExt;
         let output = std::process::Command::new("reg")
             .args([
                 "query",
@@ -17,6 +19,7 @@ pub fn system_prefers_light() -> bool {
                 "/v",
                 "AppsUseLightTheme",
             ])
+            .creation_flags(0x0800_0000)
             .output();
         if let Ok(output) = output {
             let text = String::from_utf8_lossy(&output.stdout);

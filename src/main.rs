@@ -1,3 +1,4 @@
+#![cfg_attr(all(not(test), windows), windows_subsystem = "windows")]
 use configure::{CONFIGURES, Mode, PLAIN_CONFIG, configure};
 #[path = "runtime/action.rs"]
 mod action;
@@ -286,9 +287,7 @@ pub(crate) fn timing(what: &str) {
 }
 
 fn main() -> eframe::Result {
-    // A console window the system created just for this process is not wanted behind the editor;
-    // one shared with a terminal or a redirected stream is left alone for `--cmd`, `--mcp`, probes.
-    console::release_sole_console();
+    console::attach_stdio();
     // Wall clock from process start, printed by the open path and the first frame when
     // `SILENS_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
