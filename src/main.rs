@@ -7,6 +7,8 @@ use app::{QuickOpen, sidebar::Sidebar};
 #[path = "runtime/command.rs"]
 mod command;
 mod configure;
+#[path = "runtime/console.rs"]
+mod console;
 #[path = "runtime/control.rs"]
 mod control;
 mod doc_model;
@@ -284,6 +286,9 @@ pub(crate) fn timing(what: &str) {
 }
 
 fn main() -> eframe::Result {
+    // A console window the system created just for this process is not wanted behind the editor;
+    // one shared with a terminal or a redirected stream is left alone for `--cmd`, `--mcp`, probes.
+    console::release_sole_console();
     // Wall clock from process start, printed by the open path and the first frame when
     // `SILENS_TIMING` is set: the only way to tell a slow file from a slow start.
     let _ = START.set(std::time::Instant::now());
@@ -328,23 +333,18 @@ fn main() -> eframe::Result {
     } else if let Some(last) = app.settings.last_path.clone() {
         app.open(last);
     }
-    // Text a crash left behind: a file-backed tab picks its own up when the file is opened,
-    // a buffer that never had a file has to come back as a tab.
     app.restore_backups();
 
     renderer::open(app)
 }
 #[cfg(test)]
-#[path = "runtime/test_frame.rs"]
-mod test_frame;
-
+mod gui;
 #[cfg(test)]
 #[path = "runtime/key_tests.rs"]
 mod key_tests;
-
 #[cfg(test)]
 #[path = "runtime/limits_tests.rs"]
 mod limits_tests;
-
 #[cfg(test)]
-mod gui;
+#[path = "runtime/test_frame.rs"]
+mod test_frame;
