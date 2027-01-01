@@ -178,10 +178,11 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
   驱动不可用时回退到 `--software` 的 CPU 外壳（`hdrshot-egui-backend` + `softbuffer`）。
 - **单实例不阻止但只有一个可被驱动**：后启动者拥有 `control.txt`，先启动者 2 秒后重读并让出，
   见 `docs/install.md`。
-- **独占控制台释放，共享控制台保留**：Windows 控制台子系统的 exe 从资源管理器或快捷方式启动时，
-  系统会为本进程单独创建控制台。仅当 `GetConsoleProcessList` 返回 1 时，先把仍指向控制台的
-  标准流改接 `NUL`（已重定向的管道不动）再 `FreeConsole`，黑色控制台窗口不再留在编辑器后面；
-  从终端启动或 `--cmd`、`--mcp`、探针等共享/重定向控制台与 stdio 的方式保持不动，
-  见 `src/runtime/console.rs`。
+- **GUI 子系统，CLI 按需接入 stdio**：Windows 的非测试构建使用 GUI 子系统，系统从不在启动时
+  为本进程创建控制台窗口（控制台子系统会在 `main` 之前闪一下窗口，`FreeConsole` 来不及消除）。
+  `--cmd`、`--mcp`、探针等需要打印的入口在 `main` 最早处调用 `console::attach_stdio()`：已有重定向
+  或继承的标准流保持不动，缺失时先 `AttachConsole(ATTACH_PARENT_PROCESS)` 接入终端，接不上就
+  指向 `NUL`。启动期调用 `reg.exe` 等控制台子程序必须带 `CREATE_NO_WINDOW`
+  （见 `src/runtime/console.rs`、`src/theme/theme_system.rs`）。
 - 文档描述现行契约，不按时间追加工作日志；决策理由放 [decisions/](decisions/README.md)，历史测量
   要注明日期与条件。文档与代码冲突时，先确认真实行为，再在同一个改动中修正两者。
