@@ -4,7 +4,7 @@ silens 的语言服务是外部进程提供的可选项，默认关闭。关闭�
 
 ## 开关与配置
 
-语言服务配置保存在数据目录的 `settings.conf` 的「语言服务」分节中：`lsp.enabled` 默认 `false`，`lsp.inlay_hints` 默认 `true`，`lsp.on_type_formatting` 默认 `false`，`lsp.semantic_colors` 默认 `true`；`lsp.server.<语言>` 保存自定义命令，`lsp.approved.<序号>` 保存按项目授权记录。兼容旧版数据目录中的 `lsp.conf`：存在且非空时优先读取旧文件，下一次写回会迁移到 `settings.conf` 并把旧文件重命名为 `lsp.conf.bak`。项目路径或服务器命令变化后需要重新确认。内置识别 Rust、Go、Python、TypeScript/JavaScript、C/C++、Zig 等语言，也允许为它们设置自定义命令。
+语言服务配置保存在数据目录的 `settings.conf` 的「语言服务」分节中：`lsp.enabled` 默认 `false`，`lsp.inlay_hints` 默认 `true`，`lsp.on_type_formatting` 默认 `false`，`lsp.semantic_colors` 默认 `true`；`lsp.server.<语言>` 保存自定义命令，`lsp.approved.<序号>` 保存按项目授权记录。兼容旧版数据目录中的 `lsp.conf`：存在且非空时优先读取旧文件，下一次写回会迁移到 `settings.conf` 并把旧文件重命名为 `lsp.conf.bak`。项目路径或服务器命令变化后需要重新确认。内置识别 Rust、Go、Python、TypeScript/JavaScript、C/C++、Lua、TOML、JSON、YAML 等语言，也允许为它们设置自定义命令。
 
 默认配置浮窗（右上角配置徽标）的底部提供「语言服务」入口：主行显示「启动 / 未启动 / 等待授权」，旁边的勾选行可启用或停用语言服务；总开关已启用但当前项目尚未授权时，主行下方直接提供「为该项目启用」按钮并说明信任范围，点击即写入授权，不需要再绕到状态栏面板。右侧齿轮打开当前语言的设置浮窗，可切换 LSP 来源（自动识别或自定义命令）、编辑命令并选择内嵌提示、语义着色、输入时格式化。关闭语言服务会立即停止运行中的服务器并清除状态栏标记，重新开启后已授权项目会自动拉起。
 
