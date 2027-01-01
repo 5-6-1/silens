@@ -20,6 +20,8 @@ impl App {
             self.lsp.command_language = Some(language.clone());
         }
         ui.separator();
+        let approved =
+            self.lsp.config.is_approved(&snapshot.root, &snapshot.language, &snapshot.command);
         let started =
             self.lsp.config.enabled
                 && self.lsp.clients.iter().any(|client| {
@@ -28,8 +30,13 @@ impl App {
         let mut toggle_gear = false;
         ui.horizontal(|ui| {
             ui.label(i18n::t("view-language-services"));
-            let state =
-                if started { i18n::t("lsp-config-running") } else { i18n::t("lsp-config-stopped") };
+            let state = if started {
+                i18n::t("lsp-config-running")
+            } else if self.lsp.config.enabled && !approved {
+                i18n::t("lsp-status-needs-approval")
+            } else {
+                i18n::t("lsp-config-stopped")
+            };
             ui.label(egui::RichText::new(state).size(11.5).color(crate::theme::text3()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let gear = ui.button("⚙").on_hover_text(i18n::t("view-language-services"));
@@ -54,6 +61,22 @@ impl App {
             if !enabled {
                 self.lsp.disable();
             }
+        }
+        // The global switch alone never authorises a project. Offer that explicit choice here,
+        // where the switch lives, instead of leaving the reader to find the status-strip panel.
+        if enabled && !approved {
+            if ui.button(i18n::t("lsp-panel-approve")).clicked() {
+                self.lsp.config.approve(&snapshot.root, &snapshot.language, &snapshot.command);
+                self.lsp.config.save();
+            }
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(i18n::t("lsp-panel-trust"))
+                        .size(11.0)
+                        .color(crate::theme::text3()),
+                )
+                .wrap(),
+            );
         }
         if self.lsp.sheet_open {
             self.lsp_settings_sheet(ui, &snapshot);
