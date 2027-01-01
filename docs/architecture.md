@@ -178,5 +178,10 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
   驱动不可用时回退到 `--software` 的 CPU 外壳（`hdrshot-egui-backend` + `softbuffer`）。
 - **单实例不阻止但只有一个可被驱动**：后启动者拥有 `control.txt`，先启动者 2 秒后重读并让出，
   见 `docs/install.md`。
+- **独占控制台释放，共享控制台保留**：Windows 控制台子系统的 exe 从资源管理器或快捷方式启动时，
+  系统会为本进程单独创建控制台。仅当 `GetConsoleProcessList` 返回 1 时，先把仍指向控制台的
+  标准流改接 `NUL`（已重定向的管道不动）再 `FreeConsole`，黑色控制台窗口不再留在编辑器后面；
+  从终端启动或 `--cmd`、`--mcp`、探针等共享/重定向控制台与 stdio 的方式保持不动，
+  见 `src/runtime/console.rs`。
 - 文档描述现行契约，不按时间追加工作日志；决策理由放 [decisions/](decisions/README.md)，历史测量
   要注明日期与条件。文档与代码冲突时，先确认真实行为，再在同一个改动中修正两者。
