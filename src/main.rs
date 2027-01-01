@@ -80,6 +80,7 @@ pub(crate) struct App {
     pub(crate) notice_since: std::time::Instant,
     pub(crate) notice_seen: Option<String>,
     pub(crate) show_config: bool,
+    pub(crate) show_settings_menu: bool,
     pub(crate) control: Option<control::Server>,
     pub(crate) quit_requested: bool,
     /// The 字体 sheet: family specimens, opened from 视图's 字体 row.
@@ -209,6 +210,7 @@ impl App {
             notice_seen: None,
             show_font_sheet,
             show_config,
+            show_settings_menu: false,
             control: control::start(),
             quit_requested: false,
             typography_changed: false,

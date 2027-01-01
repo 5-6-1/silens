@@ -67,33 +67,6 @@ impl App {
                     action = Some(Action::OpenFolder);
                     ui.close();
                 }
-                if Self::menu_row_icon(
-                    ui,
-                    Some(Glyph::Settings),
-                    &i18n::t("menu-file-open_settings"),
-                    "",
-                ) {
-                    action = Some(Action::OpenSettings);
-                    ui.close();
-                }
-                if Self::menu_row_icon(
-                    ui,
-                    Some(Glyph::Save),
-                    &i18n::t("menu-file-reload_settings"),
-                    "",
-                ) {
-                    action = Some(Action::ReloadSettings);
-                    ui.close();
-                }
-                if Self::menu_row_icon(
-                    ui,
-                    Some(Glyph::Undo),
-                    &i18n::t("menu-file-restore_defaults"),
-                    "",
-                ) {
-                    action = Some(Action::RestoreDefaultSettings);
-                    ui.close();
-                }
                 Self::menu_submenu(
                     ui,
                     Some(Glyph::Recent),
@@ -186,9 +159,15 @@ impl App {
                     ui.painter().rect_filled(gear.rect, theme::radius_sm(), theme::hover());
                 }
                 super::icons::paint(ui.painter(), gear.rect, Glyph::Settings, theme::text2());
-                if gear.on_hover_text(i18n::t("settings-title")).clicked() {
-                    action = Some(Action::OpenSettings);
+                let gear = gear.on_hover_text(i18n::t("settings-title"));
+                if gear.clicked() {
+                    self.show_settings_menu = !self.show_settings_menu;
+                    if self.show_settings_menu {
+                        self.show_config = false;
+                        self.lsp.sheet_open = false;
+                    }
                 }
+                self.settings_menu(ui, &gear, &mut action);
                 ui.add_space(1.0);
                 // No render/edit switch: picking a configuration *is* picking the side.
                 self.config_menu(ui);
@@ -200,6 +179,55 @@ impl App {
         if let Some(action) = action {
             self.apply(action, ctx);
         }
+    }
+
+    /// Every settings command sits behind the settings gear: the page, a reload from disk, and
+    /// restoring the generated defaults. They used to be scattered through the File menu.
+    fn settings_menu(
+        &mut self, ui: &mut egui::Ui, gear: &egui::Response, action: &mut Option<Action>,
+    ) {
+        let open = std::mem::take(&mut self.show_settings_menu);
+        let mut picked = false;
+        let popup = egui::Popup::from_response(gear).open(open).gap(4.0).show(|ui| {
+            ui.set_min_width(Self::MENU_W);
+            if Self::menu_row_icon(
+                ui,
+                Some(Glyph::Settings),
+                &i18n::t("menu-file-open_settings"),
+                "",
+            ) {
+                *action = Some(Action::OpenSettings);
+                picked = true;
+                ui.close();
+            }
+            if Self::menu_row_icon(ui, Some(Glyph::Save), &i18n::t("menu-file-reload_settings"), "")
+            {
+                *action = Some(Action::ReloadSettings);
+                picked = true;
+                ui.close();
+            }
+            if Self::menu_row_icon(
+                ui,
+                Some(Glyph::Undo),
+                &i18n::t("menu-file-restore_defaults"),
+                "",
+            ) {
+                *action = Some(Action::RestoreDefaultSettings);
+                picked = true;
+                ui.close();
+            }
+        });
+        // Open while in use; Escape, a click outside, or a pick closes it.
+        self.show_settings_menu = if let Some(inner) = &popup {
+            let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
+            let pointer = facts.pointer_interact_pos().unwrap_or(egui::Pos2::ZERO);
+            let inside = inner.response.rect.union(gear.rect).contains(pointer);
+            let escaped = facts.pressed(egui::Key::Escape);
+            let clicked_out = facts.pointer_any_click() && !inside;
+            !picked && !escaped && !clicked_out
+        } else {
+            false
+        };
     }
 
     /// Configuration picker: only configurations that admit this file, plus the

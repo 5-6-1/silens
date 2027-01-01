@@ -108,21 +108,14 @@ fn the_body_follows_the_file_draft_not_the_live_settings() {
 }
 
 #[test]
-fn the_file_menu_offers_reload_and_restore_defaults() {
-    use egui::epaint::Shape;
+fn the_settings_gear_offers_open_reload_and_restore_defaults() {
     let ctx = egui::Context::default();
     let mut app = crate::App::new();
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        let output = frame(&ctx, &mut app, Vec::new());
-        let mut file = None;
-        for clipped in &output.shapes {
-            if let Shape::Text(text) = &clipped.shape
-                && text.galley.text() == "File"
-            {
-                file = Some(text.pos + text.galley.size() * 0.5);
-            }
-        }
-        let at = file.expect("the File menu button");
+        let _ = frame(&ctx, &mut app, Vec::new());
+        // The gear is the first widget on the menu bar's right-to-left row: 24 points wide with
+        // a 2-point inset, in the second chrome row.
+        let at = Pos2::new(900.0 - 2.0 - 12.0, crate::theme::CAPTION_H + 15.0);
         let button = |pressed| egui::Event::PointerButton {
             pos: at,
             button: egui::PointerButton::Primary,
@@ -136,7 +129,7 @@ fn the_file_menu_offers_reload_and_restore_defaults() {
         for clipped in &output.shapes {
             gather(&clipped.shape, &mut labels);
         }
-        for wanted in ["Reload settings", "Restore defaults"] {
+        for wanted in ["Open settings file…", "Reload settings", "Restore defaults"] {
             assert!(labels.iter().any(|label| label == wanted), "missing {wanted}: {labels:?}");
         }
     });
