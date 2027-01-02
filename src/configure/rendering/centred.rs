@@ -8,7 +8,7 @@
 //! A column that would be wider than the space is not narrowed below it: it simply fills the
 //! space, and scrolls if the content cannot shrink.
 
-use egui::Ui;
+use cpui::Ui;
 
 /// Air above a block, so a table is not glued to the top edge of the window.
 pub(crate) const AIR: f32 = 18.0;
@@ -31,23 +31,16 @@ pub(crate) fn left(available: f32, width: f32) -> f32 {
 /// The vertical scroll of the caller is kept: the column is as tall as what is left of the space,
 /// so a `ScrollArea` inside it still scrolls the whole remaining height.
 pub(crate) fn column(ui: &mut Ui, wanted: f32, air: f32, add: impl FnOnce(&mut Ui)) {
-    let available = ui.available_size();
+    let width = fit(ui.available_width(), wanted);
+    let mut outer = ui.column().w_fill().items_center();
     if air > 0.0 {
-        ui.add_space(air);
+        outer = outer.pt(air);
     }
-    let space = egui::vec2(available.x.max(1.0), (available.y - air).max(1.0));
-    let width = fit(space.x, wanted);
-    let rect = egui::Rect::from_min_size(
-        egui::pos2(ui.cursor().min.x + left(space.x, width), ui.cursor().min.y),
-        egui::vec2(width, space.y),
-    );
-    // Top-down whatever the caller's layout is: a caption above a table has to stack, and a
-    // page wrapped in a horizontal row would otherwise put them side by side.
-    let mut child = ui.new_child(
-        egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)),
-    );
-    child.set_clip_rect(ui.clip_rect().intersect(rect));
-    add(&mut child);
+    // The block keeps its own width and fills the height that is left, so a scroll container
+    // inside it still scrolls over the remaining space.
+    outer.children(|ui| {
+        ui.column().w(width).h_fill().children(add);
+    });
 }
 
 #[cfg(test)]
