@@ -6,7 +6,8 @@ use super::InputFacts;
 
 impl InputFacts<'_> {
     /// Whether a key press arrived this frame, matching egui's `key_pressed`.
-    pub(crate) fn pressed(&self, key: Key) -> bool {
+    pub(crate) fn pressed(&self, key: impl Into<crate::configure::input::Key>) -> bool {
+        let key: Key = key.into().into();
         self.events.borrow().iter().any(|event| {
             matches!(event, Event::Key { key: pressed_key, pressed: true, .. } if *pressed_key == key)
         })

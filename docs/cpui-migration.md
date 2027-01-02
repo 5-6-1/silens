@@ -75,8 +75,15 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   语义色与 6 个语法色），`cache` 字段移除，纹理/缓存由各 CPUI 渲染器自己持有；唯一的
   双色桥接在 `src/theme/cpui_palette.rs`（egui `Palette` → `CpuiPalette`）。JSON 渲染器
   改用 `CpuiPalette` 后无头测试通过。
-- 下一步：按框架真实帧顺序实现 CPUI 宿主/壳层（先做输入事实与命令解耦），把 `App`
-  的命令与输入事实从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
+- 输入词汇已从 egui 抽出：`src/configure/input/` 提供 UI 无关的 `Key`（全部逻辑键、
+  `name`/`from_name` 解析、功能键判定）与 `Modifiers`（字段、组合、逻辑匹配）；egui 类型与
+  中性类型之间只在 `egui_bridge.rs` 做转换。`Chord` 字段改为中性 `Key`，`matches` 接受
+  `impl Into<Modifiers>`/`impl Into<Key>`；`InputFacts::modifiers()` 返回中性 `Modifiers`，
+  `InputFacts::pressed()` 接受任意可转为中性 `Key` 的键。现有 2004 个测试（另 2 个忽略）
+  与 `clippy --all-targets -- -D warnings` 全部通过。
+- 下一步：继续把 `InputFacts` 其余 egui 接口（`consume`、`drop_pressed_key`、
+  `consume_chord` 以及事件快照 `Event`）改为中性输入事件/词汇，随后把命令参数与 GUI
+  状态从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

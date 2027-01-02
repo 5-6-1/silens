@@ -124,8 +124,9 @@ impl<'a> InputFacts<'a> {
         self.events.borrow()
     }
 
-    pub(crate) fn modifiers(&self) -> Modifiers {
-        self.modifiers
+    /// The modifier state of this frame as UI-neutral flags.
+    pub(crate) fn modifiers(&self) -> crate::configure::input::Modifiers {
+        self.modifiers.into()
     }
 
     pub(crate) fn pointer_pressed(&self) -> bool {
