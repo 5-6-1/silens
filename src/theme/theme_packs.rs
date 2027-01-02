@@ -14,10 +14,10 @@
 use std::path::PathBuf;
 use std::sync::{PoisonError, RwLock};
 
-use egui::Color32;
+use cpui::Color;
 
 use crate::settings::Settings;
-use crate::theme::Palette;
+use crate::theme::{Palette, rgb, rgba};
 
 /// What the settings file records about the look, together in one value so a change can be
 /// installed in one step instead of three.
@@ -96,7 +96,7 @@ fn folder_names() -> Vec<String> {
 }
 
 /// The overrides one pack names, in file order; a missing or unreadable file is no overrides.
-fn overrides(name: &str) -> Vec<(String, Color32)> {
+fn overrides(name: &str) -> Vec<(String, Color)> {
     let Some(folder) = folder() else {
         return built_in(name);
     };
@@ -116,7 +116,7 @@ fn overrides(name: &str) -> Vec<(String, Color32)> {
 }
 
 /// The built-in pack called `name`, parsed with the same rules a file gets.
-fn built_in(name: &str) -> Vec<(String, Color32)> {
+fn built_in(name: &str) -> Vec<(String, Color)> {
     let Some(body) = crate::theme_builtin::body(crate::theme_builtin::family(name)) else {
         return Vec::new();
     };
@@ -129,19 +129,16 @@ fn built_in(name: &str) -> Vec<(String, Color32)> {
 }
 
 /// `#rrggbb`, `#rrggbbaa`, or the same without the hash. Eight digits carry alpha.
-fn colour(text: &str) -> Option<Color32> {
+fn colour(text: &str) -> Option<Color> {
     let hex = text.trim().trim_start_matches('#');
     if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
     let pair = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok();
     match hex.len() {
-        6 | 8 => Some(Color32::from_rgba_unmultiplied(
-            pair(0)?,
-            pair(2)?,
-            pair(4)?,
-            if hex.len() == 8 { pair(6)? } else { 255 },
-        )),
+        6 | 8 => {
+            Some(rgba(pair(0)?, pair(2)?, pair(4)?, if hex.len() == 8 { pair(6)? } else { 255 }))
+        }
         _ => None,
     }
 }
@@ -151,7 +148,7 @@ fn colour(text: &str) -> Option<Color32> {
 ///
 /// The spelling of a key lives in one table (`super::fields`), the one `--cmd theme` reads back,
 /// so a pack cannot name a colour that a caller cannot ask for.
-fn override_field(palette: &mut Palette, key: &str, value: Color32) {
+fn override_field(palette: &mut Palette, key: &str, value: Color) {
     let _ = super::fields::set(palette, key, value);
 }
 
@@ -209,8 +206,8 @@ pub fn active() -> &'static Palette {
     FRAME.with(|frame| frame.get().palette)
 }
 
-/// The installed palette and its mode, for the one caller that rebuilds the egui style before
-/// the next frame can snapshot anything.
+/// The installed palette and its mode, for the caller that rebuilds the CPUI theme before the
+/// next frame can snapshot anything.
 pub(crate) fn installed() -> (&'static Palette, bool) {
     let installed = read(&ACTIVE);
     (installed.palette, installed.dark)
@@ -243,16 +240,15 @@ pub fn set_dark(dark: bool) {
 }
 
 /// Install what the settings file asks for, with the mode `theme` names.
-pub fn use_theme(ctx: &egui::Context, theme: &str) {
+pub fn use_theme(theme: &str) {
     let mut choice = Choice::from_settings(&Settings::load());
     choice.theme = theme.to_owned();
-    use_choice(ctx, &choice);
+    use_choice(&choice);
 }
 
-/// Install a choice and rebuild the egui style from it.
-pub fn use_choice(ctx: &egui::Context, choice: &Choice) {
+/// Install a choice; the CPUI shell picks up the new palette on its next frame.
+pub fn use_choice(choice: &Choice) {
     install(choice);
-    crate::theme::apply(ctx);
 }
 
 #[cfg(test)]
@@ -265,7 +261,7 @@ mod pack_tests {
 
     #[test]
     fn colours_parse_with_and_without_the_hash() {
-        let expected = Color32::from_rgb(0x1e, 0x1e, 0x1e);
+        let expected = rgb(0x1e, 0x1e, 0x1e);
         assert_eq!(colour("#1e1e1e"), Some(expected));
         assert_eq!(colour("1e1e1e"), Some(expected));
         assert_eq!(colour("  #1E1E1E  "), Some(expected));
@@ -273,10 +269,7 @@ mod pack_tests {
 
     #[test]
     fn eight_digits_carry_alpha() {
-        assert_eq!(
-            colour("#11223344"),
-            Some(Color32::from_rgba_unmultiplied(0x11, 0x22, 0x33, 0x44))
-        );
+        assert_eq!(colour("#11223344"), Some(rgba(0x11, 0x22, 0x33, 0x44)));
     }
 
     #[test]
@@ -290,11 +283,11 @@ mod pack_tests {
     fn a_known_key_replaces_one_field_and_an_unknown_key_changes_nothing() {
         let mut palette = Palette::dark();
         let before = palette;
-        let red = Color32::from_rgb(200, 30, 30);
+        let red = rgb(200, 30, 30);
         override_field(&mut palette, "fg", red);
         assert_eq!(palette.text, red);
         assert_eq!(palette.card, before.card);
-        override_field(&mut palette, "no-such-key", Color32::BLACK);
+        override_field(&mut palette, "no-such-key", rgb(0, 0, 0));
         assert_eq!(palette.card, before.card);
         assert_eq!(palette.text, red);
     }
@@ -303,8 +296,8 @@ mod pack_tests {
     fn an_unset_or_missing_pack_uses_the_material_defaults() {
         let light = resolve(&choice("light", None, 0));
         let dark = resolve(&choice("dark", None, 0));
-        assert_eq!(light.card, Color32::from_rgb(0xFA, 0xFA, 0xFA));
-        assert_eq!(dark.card, Color32::from_rgb(0x21, 0x21, 0x21));
+        assert_eq!(light.card, rgb(0xFA, 0xFA, 0xFA));
+        assert_eq!(dark.card, rgb(0x21, 0x21, 0x21));
         let missing = resolve(&choice("dark", Some("no-such-pack-here"), 0));
         assert_eq!(missing.card, dark.card);
     }

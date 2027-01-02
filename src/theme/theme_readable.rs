@@ -7,9 +7,9 @@
 //! while retaining as much of the original colour as possible. Links receive the same treatment,
 //! and a colour that already clears the bar is left exactly as the scheme states it.
 
-use egui::Color32;
+use cpui::Color;
 
-use super::Palette;
+use super::{Palette, blend, luma, rgb, turned};
 
 /// The contrast a token needs against its paper, the same bar WCAG sets for ordinary text.
 const TOKEN_CONTRAST: f32 = 4.5;
@@ -29,7 +29,7 @@ impl Palette {
     }
 
     /// Colours for normalized server roles, derived from the current theme's own tokens.
-    pub(crate) fn semantic_color(&self, role: crate::lsp::SemanticRole) -> Color32 {
+    pub(crate) fn semantic_color(&self, role: crate::lsp::SemanticRole) -> Color {
         use crate::lsp::SemanticRole::{
             Attribute, Comment, Constant, Function, Keyword, Macro, Method, Number, Parameter,
             Property, String, Type, Variable,
@@ -46,7 +46,7 @@ impl Palette {
             Variable => self.text,
             Constant => turned(syntax.number, -35.0),
             Macro => turned(syntax.keyword, 28.0),
-            Attribute => super::blend(syntax.kind, syntax.keyword, 0.5),
+            Attribute => blend(syntax.kind, syntax.keyword, 0.5),
             Comment => syntax.comment,
             String => syntax.string,
             Number => syntax.number,
@@ -55,55 +55,14 @@ impl Palette {
     }
 }
 
-/// Rotate a colour's HSL hue while keeping its saturation, lightness and alpha.
-fn turned(colour: Color32, degrees: f32) -> Color32 {
-    let (r, g, b) = (
-        f32::from(colour.r()) / 255.0,
-        f32::from(colour.g()) / 255.0,
-        f32::from(colour.b()) / 255.0,
-    );
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let lightness = (max + min) * 0.5;
-    let delta = max - min;
-    if delta < 1e-6 {
-        return colour;
-    }
-    let saturation = delta / (1.0 - (2.0 * lightness - 1.0).abs());
-    let base = if max == r {
-        60.0 * ((g - b) / delta).rem_euclid(6.0)
-    } else if max == g {
-        60.0 * ((b - r) / delta + 2.0)
-    } else {
-        60.0 * ((r - g) / delta + 4.0)
-    };
-    let hue = (base + degrees).rem_euclid(360.0);
-    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
-    let sector = hue / 60.0;
-    let second = chroma * (1.0 - (sector.rem_euclid(2.0) - 1.0).abs());
-    let (r1, g1, b1) = match sector as u32 {
-        0 => (chroma, second, 0.0),
-        1 => (second, chroma, 0.0),
-        2 => (0.0, chroma, second),
-        3 => (0.0, second, chroma),
-        4 => (second, 0.0, chroma),
-        _ => (chroma, 0.0, second),
-    };
-    let offset = lightness - chroma * 0.5;
-    let channel = |value: f32| ((value + offset) * 255.0).round().clamp(0.0, 255.0) as u8;
-    Color32::from_rgba_unmultiplied(channel(r1), channel(g1), channel(b1), colour.a())
-}
-
 /// Keep a token's hue when it is readable; otherwise move it toward black or white just enough.
-fn readable_token(colour: Color32, paper: Color32) -> Color32 {
+fn readable_token(colour: Color, paper: Color) -> Color {
     if contrast(colour, paper) >= TOKEN_CONTRAST {
         return colour;
     }
-    let light =
-        0.299 * paper.r() as f32 + 0.587 * paper.g() as f32 + 0.114 * paper.b() as f32 >= 128.0;
-    let away = if light { Color32::BLACK } else { Color32::WHITE };
+    let away = if luma(paper) >= 128.0 { rgb(0, 0, 0) } else { rgb(255, 255, 255) };
     for step in 1..=10 {
-        let out = super::blend(colour, away, step as f32 / 10.0);
+        let out = blend(colour, away, step as f32 / 10.0);
         if contrast(out, paper) >= TOKEN_CONTRAST {
             return out;
         }
@@ -112,16 +71,15 @@ fn readable_token(colour: Color32, paper: Color32) -> Color32 {
 }
 
 /// Relative luminance the way WCAG defines it, used only to judge a token against the paper.
-fn luminance(colour: Color32) -> f32 {
-    let channel = |value: u8| {
-        let scaled = f32::from(value) / 255.0;
-        if scaled <= 0.039_28 { scaled / 12.92 } else { ((scaled + 0.055) / 1.055).powf(2.4) }
+fn luminance(colour: Color) -> f32 {
+    let channel = |value: f32| {
+        if value <= 0.039_28 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
     };
-    0.2126 * channel(colour.r()) + 0.7152 * channel(colour.g()) + 0.0722 * channel(colour.b())
+    0.2126 * channel(colour.r) + 0.7152 * channel(colour.g) + 0.0722 * channel(colour.b)
 }
 
 /// The contrast ratio between two colours, from 1.0 (identical) to 21.0 (black on white).
-pub(crate) fn contrast(a: Color32, b: Color32) -> f32 {
+pub(crate) fn contrast(a: Color, b: Color) -> f32 {
     let (first, second) = (luminance(a), luminance(b));
     let (high, low) = if first > second { (first, second) } else { (second, first) };
     (high + 0.05) / (low + 0.05)
@@ -129,10 +87,10 @@ pub(crate) fn contrast(a: Color32, b: Color32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{contrast, turned};
+    use super::contrast;
     use crate::lsp::SemanticRole;
-    use crate::theme::{Choice, Palette};
-    use egui::Color32;
+    use crate::theme::{Choice, Palette, byte, rgb, rgba, turned};
+    use cpui::Color;
 
     const ROLES: [SemanticRole; 13] = [
         SemanticRole::Keyword,
@@ -150,12 +108,8 @@ mod tests {
         SemanticRole::Number,
     ];
 
-    fn hue(colour: Color32) -> f32 {
-        let (r, g, b) = (
-            f32::from(colour.r()) / 255.0,
-            f32::from(colour.g()) / 255.0,
-            f32::from(colour.b()) / 255.0,
-        );
+    fn hue(colour: Color) -> f32 {
+        let (r, g, b) = (colour.r, colour.g, colour.b);
         let max = r.max(g).max(b);
         let min = r.min(g).min(b);
         let delta = max - min;
@@ -172,7 +126,7 @@ mod tests {
         base.rem_euclid(360.0)
     }
 
-    fn hue_gap(a: Color32, b: Color32) -> f32 {
+    fn hue_gap(a: Color, b: Color) -> f32 {
         let gap = (hue(a) - hue(b)).abs();
         gap.min(360.0 - gap)
     }
@@ -192,7 +146,7 @@ mod tests {
     #[test]
     fn semantic_roles_keep_their_own_readable_colours_in_every_built_in_theme() {
         for palette in built_in_palettes() {
-            let colours: Vec<Color32> =
+            let colours: Vec<Color> =
                 ROLES.iter().map(|role| palette.semantic_color(*role)).collect();
             for (role, colour) in ROLES.iter().zip(&colours) {
                 assert!(
@@ -205,9 +159,9 @@ mod tests {
             }
             for (i, first) in colours.iter().enumerate() {
                 for (j, second) in colours.iter().enumerate().skip(i + 1) {
-                    let distance = ((i32::from(first.r()) - i32::from(second.r())).pow(2)
-                        + (i32::from(first.g()) - i32::from(second.g())).pow(2)
-                        + (i32::from(first.b()) - i32::from(second.b())).pow(2))
+                    let distance = ((i32::from(byte(first.r)) - i32::from(byte(second.r))).pow(2)
+                        + (i32::from(byte(first.g)) - i32::from(byte(second.g))).pow(2)
+                        + (i32::from(byte(first.b)) - i32::from(byte(second.b))).pow(2))
                         as f32;
                     assert!(
                         distance.sqrt() >= 18.0,
@@ -232,10 +186,15 @@ mod tests {
 
     #[test]
     fn turning_a_hue_keeps_alpha_and_changes_the_colour() {
-        let original = Color32::from_rgba_unmultiplied(0xC7, 0x92, 0xEA, 200);
+        let original = rgba(0xC7, 0x92, 0xEA, 200);
         let shifted = turned(original, 28.0);
-        assert_eq!(shifted.a(), 200);
+        assert_eq!(byte(shifted.a), 200);
         assert_ne!(shifted, original);
         assert!(hue_gap(shifted, original) >= 25.0);
+    }
+
+    #[test]
+    fn rgb_helper_builds_opaque_colour() {
+        assert_eq!(rgb(1, 2, 3).a, 1.0);
     }
 }

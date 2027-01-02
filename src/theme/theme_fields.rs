@@ -6,14 +6,14 @@
 //! they are the same list.
 
 use super::Palette;
-use egui::Color32;
+use cpui::Color;
 
 /// Every colour, in the order a pack file tends to list them.
 ///
 /// The names are the canonical spellings. `set` also takes the older aliases a pack may still
 /// carry (`bg`, `panel`, `fg`); this table lists the name each one lands on, so reading a colour
 /// back always gives a name that is safe to write down.
-pub(crate) fn entries(palette: &Palette) -> Vec<(&'static str, Color32)> {
+pub(crate) fn entries(palette: &Palette) -> Vec<(&'static str, Color)> {
     vec![
         ("chrome", palette.chrome),
         ("card", palette.card),
@@ -43,13 +43,13 @@ pub(crate) fn entries(palette: &Palette) -> Vec<(&'static str, Color32)> {
 }
 
 /// One colour by name, aliases included.
-pub(crate) fn get(palette: &Palette, key: &str) -> Option<Color32> {
+pub(crate) fn get(palette: &Palette, key: &str) -> Option<Color> {
     let canonical = canonical(key)?;
     entries(palette).into_iter().find(|(name, _)| *name == canonical).map(|(_, colour)| colour)
 }
 
 /// Lay one key over the palette. Returns false for a name no colour answers to.
-pub(crate) fn set(palette: &mut Palette, key: &str, value: Color32) -> bool {
+pub(crate) fn set(palette: &mut Palette, key: &str, value: Color) -> bool {
     let Some(canonical) = canonical(key) else {
         return false;
     };

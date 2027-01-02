@@ -12,16 +12,16 @@ fn every_token_resolves_in_both_palettes() {
         let palette = active();
         assert_eq!(text(), palette.text);
         assert_eq!(card(), palette.card);
-        assert_eq!(palette.error.to_array()[3], 255);
+        assert_eq!(byte(palette.error.a), 255);
     }
 }
 
 #[test]
 fn a_blend_moves_each_channel_towards_the_other_colour() {
-    let mixed = blend(Color32::from_rgb(0, 0, 0), Color32::from_rgb(100, 200, 40), 0.5);
-    assert_eq!((mixed.r(), mixed.g(), mixed.b()), (50, 100, 20));
-    assert_eq!(blend(Color32::WHITE, Color32::BLACK, 0.0), Color32::WHITE);
-    assert_eq!(blend(Color32::WHITE, Color32::BLACK, 1.0), Color32::BLACK);
+    let mixed = blend(rgb(0, 0, 0), rgb(100, 200, 40), 0.5);
+    assert_eq!((byte(mixed.r), byte(mixed.g), byte(mixed.b)), (50, 100, 20));
+    assert_eq!(blend(rgb(255, 255, 255), rgb(0, 0, 0), 0.0), rgb(255, 255, 255));
+    assert_eq!(blend(rgb(255, 255, 255), rgb(0, 0, 0), 1.0), rgb(0, 0, 0));
 }
 
 #[test]
@@ -31,10 +31,6 @@ fn a_hit_and_a_selection_are_the_same_family() {
     let palette = active();
     assert_eq!(palette.find_current(), palette.selection);
     assert_ne!(palette.find_hit(), palette.selection);
-}
-
-fn luma(colour: egui::Color32) -> f32 {
-    0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32
 }
 
 #[test]
@@ -80,16 +76,13 @@ fn the_bands_are_opaque_until_mica_is_accepted() {
     pretend_mica(false);
     let opaque = band();
     assert_eq!(opaque, chrome(), "no Mica must mean the opaque chrome");
-    assert_eq!(opaque.a(), 255);
+    assert_eq!(byte(opaque.a), 255);
 
     pretend_mica(true);
     let veil = band();
-    // `Color32` stores premultiplied bytes, so the veil is compared with the same constructor
-    // rather than with the raw channels of the opaque colour.
-    let glass =
-        Color32::from_rgba_unmultiplied(chrome().r(), chrome().g(), chrome().b(), VEIL_ALPHA);
+    let glass = rgb(byte(chrome().r), byte(chrome().g), byte(chrome().b)).alpha(VEIL_ALPHA);
     assert_eq!(veil, glass);
-    assert_eq!(veil.a(), VEIL_ALPHA, "an accepted backdrop must let it through");
+    assert_eq!(veil.a, VEIL_ALPHA, "an accepted backdrop must let it through");
 
     forget_mica();
     assert_eq!(band(), chrome(), "forgetting must restore the opaque look");

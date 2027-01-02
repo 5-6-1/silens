@@ -1,15 +1,11 @@
 //! The block cursor's own invariants: it belongs to the selection, it stands apart from the
 //! paper, and it is never the selection itself.
 
-use egui::Color32;
+use cpui::Color;
 
-use super::Palette;
 use super::packs::{self, Choice};
+use super::{Palette, byte, luma};
 use crate::theme_brightness::{MAX as BRIGHTNESS_MAX, MIN as BRIGHTNESS_MIN};
-
-fn luma(colour: Color32) -> f32 {
-    0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32
-}
 
 /// Every palette the reader can land on: the built-in one for each mode, then every pack, at both
 /// ends of the brightness slider.
@@ -34,9 +30,9 @@ fn choice(mode: &str, pack: Option<String>, brightness: i32) -> Choice {
     Choice { theme: mode.to_owned(), pack, brightness }
 }
 
-fn distance(a: Color32, b: Color32) -> f32 {
-    let channel = |x: u8, y: u8| (f32::from(x) - f32::from(y)).powi(2);
-    (channel(a.r(), b.r()) + channel(a.g(), b.g()) + channel(a.b(), b.b())).sqrt()
+fn distance(a: Color, b: Color) -> f32 {
+    let channel = |x: f32, y: f32| (x - y).powi(2);
+    (channel(a.r, b.r) + channel(a.g, b.g) + channel(a.b, b.b)).sqrt() * 255.0
 }
 
 #[test]
@@ -97,7 +93,7 @@ fn the_switch_uses_the_themes_colour_away_from_its_paper() {
         let gap = (luma(track) - luma(palette.card)).abs();
         assert!(gap >= 89.0, "{name}: the on switch is only {gap:.0} from its card");
         let chroma =
-            track.r().max(track.g()).max(track.b()) - track.r().min(track.g()).min(track.b());
+            byte(track.r.max(track.g).max(track.b)) - byte(track.r.min(track.g).min(track.b));
         assert!(chroma >= 12, "{name}: the on switch lost the theme's colour");
     }
 }

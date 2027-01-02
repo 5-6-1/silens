@@ -2,6 +2,7 @@
 //! selection, plus the names an older settings file may still carry.
 
 use super::*;
+use crate::theme::rgb;
 
 /// A settings file can name a pack the family no longer ships; it must still find colours rather
 /// than drop to the base palette.
@@ -31,11 +32,10 @@ fn a_pack_paints_the_plugin_scheme() {
     ];
     for (pack, mode, card, accent, selection) in cases {
         let palette = resolve(&choice(mode, Some(pack), 0));
-        let rgb =
-            |value: u32| Color32::from_rgb((value >> 16) as u8, (value >> 8) as u8, value as u8);
-        assert_eq!(palette.card, rgb(card), "{pack} painted the wrong page");
-        assert_eq!(palette.accent, rgb(accent), "{pack} painted the wrong caret");
-        assert_eq!(palette.selection, rgb(selection), "{pack} painted the wrong selection");
+        let hex = |value: u32| rgb((value >> 16) as u8, (value >> 8) as u8, value as u8);
+        assert_eq!(palette.card, hex(card), "{pack} painted the wrong page");
+        assert_eq!(palette.accent, hex(accent), "{pack} painted the wrong caret");
+        assert_eq!(palette.selection, hex(selection), "{pack} painted the wrong selection");
     }
 }
 

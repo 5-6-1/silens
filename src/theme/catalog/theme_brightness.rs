@@ -4,7 +4,7 @@
 //! any control having its own colour. Because it is applied after the pack, a reader can keep
 //! their pack and still make the page a little darker.
 
-use egui::Color32;
+use cpui::Color;
 
 use crate::theme::Palette;
 
@@ -14,18 +14,15 @@ pub const MAX: i32 = 20;
 
 /// Shift every channel of every colour in `palette` by `offset`, clamped to the range.
 pub(crate) fn brightened(palette: Palette, offset: i32) -> Palette {
-    let shift = offset.clamp(MIN, MAX) as i16;
-    if shift == 0 {
+    let shift = offset.clamp(MIN, MAX) as f32 / 255.0;
+    if shift == 0.0 {
         return palette;
     }
-    let adjust = |colour: Color32| {
-        let add = |channel: u8| (i16::from(channel) + shift).clamp(0, 255) as u8;
-        Color32::from_rgba_premultiplied(
-            add(colour.r()),
-            add(colour.g()),
-            add(colour.b()),
-            colour.a(),
-        )
+    let adjust = |colour: Color| Color {
+        r: (colour.r + shift).clamp(0.0, 1.0),
+        g: (colour.g + shift).clamp(0.0, 1.0),
+        b: (colour.b + shift).clamp(0.0, 1.0),
+        a: colour.a,
     };
     let syntax = palette.syntax;
     Palette {
@@ -61,7 +58,7 @@ pub(crate) fn brightened(palette: Palette, offset: i32) -> Palette {
 #[cfg(test)]
 mod tests {
     use super::brightened;
-    use crate::theme::Palette;
+    use crate::theme::{Palette, byte};
 
     #[test]
     fn zero_leaves_every_colour_alone() {
@@ -75,15 +72,15 @@ mod tests {
     fn a_shift_moves_each_channel_by_the_same_amount() {
         let before = Palette::dark();
         let after = brightened(before, 4);
-        assert_eq!(i16::from(after.card.r()) - i16::from(before.card.r()), 4);
-        assert_eq!(i16::from(after.text.g()) - i16::from(before.text.g()), 4);
+        assert_eq!(i16::from(byte(after.card.r)) - i16::from(byte(before.card.r)), 4);
+        assert_eq!(i16::from(byte(after.text.g)) - i16::from(byte(before.text.g)), 4);
     }
 
     #[test]
     fn a_white_page_cannot_go_past_white() {
         let white = Palette::light();
         let after = brightened(white, 20);
-        assert_eq!(after.card.r(), 255);
-        assert_eq!(after.card.g(), 255);
+        assert_eq!(byte(after.card.r), 255);
+        assert_eq!(byte(after.card.g), 255);
     }
 }

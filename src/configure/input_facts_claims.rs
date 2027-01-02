@@ -1,6 +1,6 @@
 //! Event claims made through the shared input facts: key queries, swallowing and clipboard.
 
-use super::{Backend, InputFacts};
+use super::InputFacts;
 use crate::configure::input::InputEvent;
 
 impl InputFacts<'_> {
@@ -108,14 +108,11 @@ impl InputFacts<'_> {
         });
     }
 
-    /// Consume one key chord the language layer claimed, as egui's `consume_key` would.
+    /// Consume one key chord the language layer claimed from the retained snapshot.
     pub(crate) fn consume(&self, key: impl Into<crate::configure::input::Key>) {
         let key = key.into();
         let neutral_modifiers = self.modifiers();
         self.retain(|event| !claimed_press(event, neutral_modifiers, key));
-        let modifiers: egui::Modifiers = neutral_modifiers.into();
-        let egui_key: egui::Key = key.into();
-        self.backend.consume_key(modifiers, egui_key);
     }
 
     /// Take one formatting chord and the character it would have typed out of the frame.
@@ -128,31 +125,21 @@ impl InputFacts<'_> {
     ) -> bool {
         let neutral_modifiers = modifiers.into();
         let neutral_key = key.into();
-        let typed = match &self.backend {
-            Backend::Egui { .. } => {
-                let modifiers: egui::Modifiers = neutral_modifiers.into();
-                let key: egui::Key = neutral_key.into();
-                let Some(typed) = self.backend.consume_chord(modifiers, key) else {
-                    return false;
-                };
-                typed
+        let typed = {
+            let state = self.state.borrow();
+            if !state
+                .events
+                .iter()
+                .any(|event| claimed_press(event, neutral_modifiers, neutral_key))
+            {
+                return false;
             }
-            Backend::Neutral => {
-                let state = self.state.borrow();
-                if !state
-                    .events
-                    .iter()
-                    .any(|event| claimed_press(event, neutral_modifiers, neutral_key))
-                {
-                    return false;
+            state.events.iter().find_map(|event| match event {
+                InputEvent::Text(text) if text.eq_ignore_ascii_case(neutral_key.name()) => {
+                    Some(text.clone())
                 }
-                state.events.iter().find_map(|event| match event {
-                    InputEvent::Text(text) if text.eq_ignore_ascii_case(neutral_key.name()) => {
-                        Some(text.clone())
-                    }
-                    _ => None,
-                })
-            }
+                _ => None,
+            })
         };
         self.retain(|event| {
             !claimed_press(event, neutral_modifiers, neutral_key)
@@ -161,25 +148,15 @@ impl InputFacts<'_> {
         true
     }
 
-    /// Drop the events `keep` refuses from both the frontend and the retained snapshot.
-    ///
-    /// `keep` runs once per retained-snapshot event, so a layer that collects what it consumed
-    /// while filtering cannot collect the same event twice; the frontend then drops exactly the
-    /// raw events that were refused there.
+    /// Drop the events `keep` refuses from the retained snapshot.
     pub(crate) fn retain(&self, mut keep: impl FnMut(&InputEvent) -> bool) {
-        let refused = {
-            let mut state = self.state.borrow_mut();
-            self.backend.retain(&mut state.events, &mut keep)
-        };
-        self.backend.forget(&refused);
+        let mut state = self.state.borrow_mut();
+        state.events.retain(|event| keep(event));
     }
 
-    /// Put text on the system clipboard through the frontend the facts came from.
+    /// Queue text for CPUI's clipboard; the shell forwards it with `Ui::copy_text`.
     pub(crate) fn copy_text(&self, text: String) {
-        match &self.backend {
-            Backend::Egui { ctx, .. } => ctx.copy_text(text),
-            Backend::Neutral => self.copied.borrow_mut().push(text),
-        }
+        self.copied.borrow_mut().push(text);
     }
 }
 

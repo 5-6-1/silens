@@ -6,120 +6,43 @@
 //! snapshot follows it, so no layer has to re-read the raw events to know whether a key is still
 //! available.
 //!
-//! The snapshot itself is toolkit-neutral (`configure::input::InputSnapshot`); only the egui
-//! adapter behind `capture` knows about a context.
+//! The snapshot itself is toolkit-neutral (`configure::input::InputSnapshot`); `capture` takes
+//! CPUI's per-frame `Input`, the only frontend silens has.
 
 use std::cell::RefCell;
+use std::marker::PhantomData;
 
-use crate::configure::input::{InputEvent, InputSnapshot, Modifiers, Point, Vector};
+use crate::configure::input::{
+    CpuiInputCapture, InputEvent, InputSnapshot, Modifiers, Point, Vector,
+};
 
-#[path = "input_facts_backend.rs"]
-mod backend;
 #[path = "input_facts_claims.rs"]
 mod claims;
 #[cfg(test)]
 #[path = "input_facts_tests.rs"]
 mod tests;
 
-use backend::Backend;
+thread_local! {
+    /// Pointer travel and click streaks that outlive one CPUI frame.
+    static CAPTURE: RefCell<CpuiInputCapture> = RefCell::new(CpuiInputCapture::default());
+}
 
 /// What the input devices and focus state reported for one frame.
 pub(crate) struct InputFacts<'a> {
     state: RefCell<InputSnapshot>,
-    backend: Backend<'a>,
     copied: RefCell<Vec<String>>,
+    /// The facts borrow nothing from the frame; the lifetime keeps callers' signatures stable.
+    source: PhantomData<&'a ()>,
 }
 
 impl<'a> InputFacts<'a> {
-    /// Capture one egui frame's facts, keeping egui's raw queue behind every claim.
-    pub(crate) fn capture(ctx: &'a egui::Context) -> Self {
-        let (
-            raw_events,
-            modifiers,
-            pointer_pressed,
-            pointer_hover,
-            pointer_any_click,
-            pointer_primary_pressed,
-            pointer_primary_down,
-            pointer_primary_released,
-            pointer_double_click,
-            pointer_triple_click,
-            pointer_press_origin,
-            pointer_any_released,
-            pointer_interact,
-            pointer_latest,
-            pointer_delta,
-            pointer_any_down,
-            scroll_delta,
-            time,
-            stable_dt,
-            focused,
-            max_texture_side,
-            viewport_size,
-        ) = ctx.input(|input| {
-            (
-                input.events.clone(),
-                input.modifiers,
-                input.pointer.any_pressed(),
-                input.pointer.hover_pos(),
-                input.pointer.any_click(),
-                input.pointer.primary_pressed(),
-                input.pointer.primary_down(),
-                input.pointer.button_released(egui::PointerButton::Primary),
-                input.pointer.button_double_clicked(egui::PointerButton::Primary),
-                input.pointer.button_triple_clicked(egui::PointerButton::Primary),
-                input.pointer.press_origin(),
-                input.pointer.any_released(),
-                input.pointer.interact_pos(),
-                input.pointer.latest_pos(),
-                input.pointer.delta(),
-                input.pointer.any_down(),
-                input.smooth_scroll_delta,
-                input.time,
-                input.stable_dt,
-                input.focused,
-                input.max_texture_side as f32,
-                input.viewport().inner_rect.map_or(egui::Vec2::ZERO, |rect| rect.size()),
-            )
-        });
-        let mut events = Vec::with_capacity(raw_events.len());
-        let mut source_events = Vec::with_capacity(raw_events.len());
-        for event in raw_events {
-            if let Some(neutral) = InputEvent::from_egui(&event) {
-                events.push(neutral);
-                source_events.push(event);
-            }
-        }
-        let snapshot = InputSnapshot {
-            events,
-            modifiers: modifiers.into(),
-            pointer_pressed,
-            pointer_hover: pointer_hover.map(Into::into),
-            pointer_any_click,
-            pointer_primary_pressed,
-            pointer_primary_down,
-            pointer_primary_released,
-            pointer_double_click,
-            pointer_triple_click,
-            pointer_press_origin: pointer_press_origin.map(Into::into),
-            pointer_any_released,
-            pointer_interact: pointer_interact.map(Into::into),
-            pointer_latest: pointer_latest.map(Into::into),
-            pointer_delta: pointer_delta.into(),
-            pointer_any_down,
-            scroll_delta: scroll_delta.into(),
-            time,
-            stable_dt,
-            focused,
-            max_texture_side,
-            viewport_size: viewport_size.into(),
-            text_edit_focused: ctx.text_edit_focused(),
-            wants_keyboard: ctx.egui_wants_keyboard_input(),
-        };
+    /// Capture one CPUI frame's input as the shared facts.
+    pub(crate) fn capture(input: &'a cpui::Input) -> Self {
+        let snapshot = CAPTURE.with(|capture| capture.borrow_mut().capture(input));
         Self {
             state: RefCell::new(snapshot),
-            backend: Backend::Egui { ctx, source_events: RefCell::new(source_events) },
             copied: RefCell::new(Vec::new()),
+            source: PhantomData,
         }
     }
 
@@ -127,12 +50,11 @@ impl<'a> InputFacts<'a> {
     ///
     /// Claims only move the retained snapshot and collect copied text; the caller drains that
     /// text with [`Self::take_copied_text`] and forwards it to its own clipboard.
-    #[allow(dead_code, reason = "the CPUI frontend captures its frames through this entry point")]
     pub(crate) fn from_snapshot(snapshot: InputSnapshot) -> InputFacts<'static> {
         InputFacts {
             state: RefCell::new(snapshot),
-            backend: Backend::Neutral,
             copied: RefCell::new(Vec::new()),
+            source: PhantomData,
         }
     }
 
@@ -255,7 +177,6 @@ impl<'a> InputFacts<'a> {
     }
 
     /// Take the clipboard text a neutral frontend collected from claims this frame.
-    #[allow(dead_code, reason = "the CPUI frontend drains copied text into its own clipboard")]
     pub(crate) fn take_copied_text(&self) -> Vec<String> {
         std::mem::take(&mut self.copied.borrow_mut())
     }

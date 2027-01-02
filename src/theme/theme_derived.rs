@@ -4,18 +4,18 @@
 //! are derived here from the active paper, ink, card and selection colours. A pack that leaves one
 //! out therefore still gets a usable panel, cursor or switch instead of inheriting the page colour.
 
-use egui::Color32;
+use cpui::Color;
 
-use super::{Palette, blend};
+use super::{Palette, blend, byte, luma, rgb};
 
 impl Palette {
     /// A search hit: the selection's colour, softened, so the two read as one family.
-    pub fn find_hit(&self) -> Color32 {
+    pub fn find_hit(&self) -> Color {
         blend(self.selection, self.card, 0.45)
     }
 
     /// The hit the reader is on: the selection itself, which is what the caret selects with.
-    pub fn find_current(&self) -> Color32 {
+    pub fn find_current(&self) -> Color {
         self.selection
     }
 
@@ -32,10 +32,10 @@ impl Palette {
     /// light page, towards white on a dark one — far enough that it reads as ink. The distance is
     /// measured on the paper, because that is what every pack changes: Sky Blue's paper is
     /// `#F1FFFE`, Volcano's is `#200000`, and one fixed shade cannot be right on both.
-    pub fn cursor(&self) -> Color32 {
+    pub fn cursor(&self) -> Color {
         const APART: f32 = 130.0;
         let paper = luma(self.card);
-        let away = if paper >= 128.0 { Color32::BLACK } else { Color32::WHITE };
+        let away = if paper >= 128.0 { rgb(0, 0, 0) } else { rgb(255, 255, 255) };
         let mut colour = self.selection;
         for step in 1..=8 {
             colour = blend(self.selection, away, step as f32 * 0.12);
@@ -55,27 +55,22 @@ impl Palette {
     /// yellow; painted as a solid switch it either loses the theme's colour or disappears
     /// into the card. The selection already carries each pack's hue, so step it away from
     /// the paper until the track has the same readable weight as the cursor.
-    pub fn switch_on(&self) -> Color32 {
-        let chroma = self.accent.r().max(self.accent.g()).max(self.accent.b())
-            - self.accent.r().min(self.accent.g()).min(self.accent.b());
-        if chroma >= 28 && (luma(self.accent) - luma(self.card)).abs() >= 70.0 {
+    pub fn switch_on(&self) -> Color {
+        let chroma = |c: Color| byte(c.r.max(c.g).max(c.b)) - byte(c.r.min(c.g).min(c.b));
+        if chroma(self.accent) >= 28 && (luma(self.accent) - luma(self.card)).abs() >= 70.0 {
             return self.accent;
         }
         let selection = self.cursor();
-        let colour = selection.r().max(selection.g()).max(selection.b())
-            - selection.r().min(selection.g()).min(selection.b());
-        if colour >= 12 { selection } else { self.accent }
+        if chroma(selection) >= 12 { selection } else { self.accent }
     }
 
     /// The paper a code fence sits on.
     ///
-    /// `extreme_bg_color` inherited from egui is a darker *card*, which on a dark palette lands
-    /// five points away from the page — a fence drawn in it reads as no fence at all. A surface
-    /// is derived from the paper instead: on a dark paper it lifts, on a light one it settles,
+    /// A surface is derived from the paper: on a dark paper it lifts, on a light one it settles,
     /// so both read as "a panel on the page" and a theme pack cannot forget to bring one.
-    pub fn code_surface(&self) -> Color32 {
+    pub fn code_surface(&self) -> Color {
         if luma(self.card) < 128.0 {
-            blend(self.card, Color32::from_rgb(255, 255, 255), 0.07)
+            blend(self.card, rgb(255, 255, 255), 0.07)
         } else {
             blend(self.card, self.text, 0.04)
         }
@@ -85,16 +80,7 @@ impl Palette {
     ///
     /// Not `code_surface`: a band that borrows the page's own hue reads as a quote. A table header
     /// is a step of grey on either paper, which is what the page drew before the flow was ours.
-    pub fn faint_surface(&self) -> Color32 {
-        if luma(self.card) < 128.0 {
-            Color32::from_rgb(34, 34, 34)
-        } else {
-            Color32::from_rgb(250, 250, 250)
-        }
+    pub fn faint_surface(&self) -> Color {
+        if luma(self.card) < 128.0 { rgb(34, 34, 34) } else { rgb(250, 250, 250) }
     }
-}
-
-/// How bright a colour reads, which is how a surface is derived from the paper it sits on.
-fn luma(colour: Color32) -> f32 {
-    0.299 * colour.r() as f32 + 0.587 * colour.g() as f32 + 0.114 * colour.b() as f32
 }

@@ -2,7 +2,8 @@
 //! colour read back can be written down again unchanged.
 
 use super::*;
-use egui::Color32;
+use crate::theme::rgb;
+use cpui::Color;
 
 #[test]
 fn every_name_reads_back_and_writes_through() {
@@ -12,10 +13,10 @@ fn every_name_reads_back_and_writes_through() {
         }
         // A colour written over one name moves that name and nothing else.
         let mut changed = base;
-        assert!(set(&mut changed, "syntax_keyword", Color32::from_rgb(1, 2, 3)));
+        assert!(set(&mut changed, "syntax_keyword", rgb(1, 2, 3)));
         assert_eq!(
             get(&changed, "syntax_keyword"),
-            Some(Color32::from_rgb(1, 2, 3)),
+            Some(rgb(1, 2, 3)),
             "the one name that changed"
         );
         assert_eq!(get(&changed, "card"), Some(base.card), "a neighbour did not move");
@@ -28,8 +29,8 @@ fn the_old_aliases_land_on_the_names_the_table_lists() {
     for (alias, canonical) in [("bg", "card"), ("panel", "chrome"), ("fg", "text")] {
         assert_eq!(get(&base, alias), get(&base, canonical), "{alias}");
         let mut changed = base;
-        assert!(set(&mut changed, alias, Color32::from_rgb(9, 9, 9)), "{alias}");
-        assert_eq!(get(&changed, canonical), Some(Color32::from_rgb(9, 9, 9)), "{alias}");
+        assert!(set(&mut changed, alias, rgb(9, 9, 9)), "{alias}");
+        assert_eq!(get(&changed, canonical), Some(rgb(9, 9, 9)), "{alias}");
     }
 }
 
@@ -37,7 +38,7 @@ fn the_old_aliases_land_on_the_names_the_table_lists() {
 fn an_unknown_name_says_so_instead_of_being_ignored() {
     let mut palette = Palette::dark();
     assert_eq!(get(&palette, "nonsense"), None);
-    assert!(!set(&mut palette, "nonsense", Color32::RED), "a typo must be reported");
+    assert!(!set(&mut palette, "nonsense", rgb(255, 0, 0)), "a typo must be reported");
 }
 
 /// The table exists so a caller can name every colour: a field with no row would be a colour

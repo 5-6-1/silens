@@ -49,14 +49,20 @@
    `clippy --all-targets -- -D warnings`、`cargo test`；用真实窗口对照参考 exe 冒烟
    （打开、编辑、中文输入、复制粘贴、主题、八类视图、LSP）；更新 `docs/memory.md` 实测。
 
-## 当前进展（2027-01-03 00:36）
+## 当前进展（2027-01-03 00:52）
 
 - 已完成参考冻结与步骤 1 的依赖/双轨文件删除，提交 `4de00c8`（分支 `cpui-inplace`，`main`
-  仍停在参考 `8822fbb`）。`cargo check` 当前 2231 个错误，全部来自尚未改写的 egui 调用点，
-  属于预期的红树阶段；尚未开始步骤 2 的源码改写。
-- 可复用但尚未并入的迁移料：`src/configure/input/cpui_bridge.rs` 的
-  `CpuiInputCapture::capture(&cpui::Input) -> InputSnapshot`（中性输入快照采集，12 个单测），
-  位于现有 `configure/input/` 内，后续并入 `input_facts.rs` 而不是独立模块。
+  仍停在参考 `8822fbb`）。`cargo check` 在依赖切断后为 2231 个错误，全部来自尚未改写的
+  egui 调用点，属于预期的红树阶段。
+- 步骤 2 已开始：`src/theme/` 全部改用 `cpui::Color`（`Palette`、主题包、字段表、可读性、
+  表面层级、亮度、tailless 测试同步改写），`Palette::cpui_theme()` 从当前调色板生成 CPUI
+  `Theme`；`use_theme`/`use_choice` 不再收 `egui::Context`，删除了 egui 的 `apply(ctx)` 与
+  egui `Frame` 构建器（`floating`/`chip`/`paint_surface`/`paint_chip`）。
+- `src/configure/input/`：删除 `egui_bridge.rs`；`input_facts.rs` 直接消费 `cpui::Input`
+  （经同目录 `cpui_bridge.rs` 的 `CpuiInputCapture`，不再有 `Backend::Egui`）；
+  删除 `input_facts_backend.rs`；`input_facts_claims.rs` 只在保留快照上认领并排队复制文本，
+  由 CPUI 壳调用 `Ui::copy_text` 转发。
+- 已改写文件通过 `rustfmt --edition 2024` 语法校验；整树仍红，尚未恢复 `cargo check` 通过。
 
 ## 失败模式与回滚
 

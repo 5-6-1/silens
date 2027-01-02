@@ -6,6 +6,8 @@
 //! lifts toward the light, on a light paper it settles away from white — instead of a second
 //! light/dark table that a theme pack could forget to carry.
 
+use cpui::Color;
+
 use super::{Palette, active, blend};
 
 /// The five M3 surface levels: the paper is the lowest, a floating card the highest.
@@ -33,12 +35,12 @@ impl Surface {
 
 impl Palette {
     /// How far a surface sits above the paper, in the five steps M3 draws.
-    pub(super) fn surface(&self, level: Surface) -> egui::Color32 {
+    pub(super) fn surface(&self, level: Surface) -> Color {
         blend(self.card, self.accent, level.tint())
     }
 }
 
 /// A surface at one of the five levels, above the paper.
-pub fn surface(level: Surface) -> egui::Color32 {
+pub fn surface(level: Surface) -> Color {
     active().surface(level)
 }
