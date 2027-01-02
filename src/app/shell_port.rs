@@ -24,3 +24,24 @@ pub(crate) trait ShellPort {
     /// Ask for another frame after `after`, so timers and progress keep moving without input.
     fn request_repaint_after(&self, after: Duration);
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn command_side_state_does_not_name_egui_context() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for path in [
+            "src/app/control/state/backup.rs",
+            "src/app/control/state/big_load.rs",
+            "src/lsp/rename.rs",
+            "src/lsp/rename_input.rs",
+            "src/lsp/snippet_keys.rs",
+        ] {
+            let source = std::fs::read_to_string(root.join(path)).unwrap();
+            assert!(
+                !source.contains("egui::Context"),
+                "{path} must use ShellPort and neutral input facts, not egui::Context"
+            );
+        }
+    }
+}
