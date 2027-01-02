@@ -73,6 +73,9 @@
   `text/button` 与 `.tooltip()`）与 `rendering/centred.rs`（居中块布局，改
   `ui.column().w_fill().items_center()` + 定宽 `.w(width).h_fill()` 内列）已改为 CPUI，
   `cargo check` 对这两个文件无报错；`fit/left` 纯函数测试保留。
+- `rendering/scroll_look.rs` 去 egui：`Look::update` 改收中性 `InputFacts` 与 `cpui::Rect`，
+  指针位置来自已捕获的输入快照（不再自行抓 egui 上下文）；判定函数与测试改用中性 `Point`。
+  全树仅 `scroll_rail.rs` 调用它，该文件迁 CPUI 时一并改传入快照。
 
 ## 失败模式与回滚
 

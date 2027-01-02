@@ -8,7 +8,9 @@
 //! The width is eased rather than switched: a jump from 4 to 12 points reads as a flicker, and
 //! 90 points per second is slow enough to be seen as the bar growing, fast enough to feel direct.
 
-use egui::{Rect, Ui};
+use crate::configure::input::Point;
+use crate::configure::input_facts::InputFacts;
+use cpui::Rect;
 
 /// Width of the bar when nothing is near it, in points.
 pub(crate) const IDLE: f32 = 4.0;
@@ -31,9 +33,8 @@ pub(crate) struct Look {
 
 impl Look {
     /// The widths to draw with this frame: `(vertical, horizontal)`.
-    pub(crate) fn update(&mut self, ui: &Ui, clip: Rect) -> (f32, f32) {
-        let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-        let pointer = facts.pointer_interact_pos().map(Into::into);
+    pub(crate) fn update(&mut self, facts: &InputFacts<'_>, clip: Rect) -> (f32, f32) {
+        let pointer = facts.pointer_interact_pos();
         let hot_vertical = pointer.is_some_and(|point| reaches_vertical(clip, point));
         let hot_horizontal = pointer.is_some_and(|point| reaches_horizontal(clip, point));
         let dt = facts.stable_dt().min(0.1);
@@ -54,18 +55,18 @@ impl Look {
 const GRAB_RANGE: f32 = EDGE + ACTIVE;
 
 /// Whether the pointer is over (or close to) the right-hand bar.
-fn reaches_vertical(clip: Rect, point: egui::Pos2) -> bool {
+fn reaches_vertical(clip: Rect, point: Point) -> bool {
     point.x >= clip.right() - GRAB_RANGE
         && point.x <= clip.right() + EDGE
-        && point.y >= clip.top() - EDGE
+        && point.y >= clip.y - EDGE
         && point.y <= clip.bottom() + EDGE
 }
 
 /// Whether the pointer is over (or close to) the bottom bar.
-fn reaches_horizontal(clip: Rect, point: egui::Pos2) -> bool {
+fn reaches_horizontal(clip: Rect, point: Point) -> bool {
     point.y >= clip.bottom() - GRAB_RANGE
         && point.y <= clip.bottom() + EDGE
-        && point.x >= clip.left() - EDGE
+        && point.x >= clip.x - EDGE
         && point.x <= clip.right() + EDGE
 }
 
@@ -115,32 +116,32 @@ mod tests {
     }
 
     fn area() -> Rect {
-        Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(400.0, 300.0))
+        Rect::new(10.0, 20.0, 400.0, 300.0)
     }
 
     #[test]
     fn the_pointer_on_the_bar_keeps_it_wide() {
         let area = area();
         // Right on the bar: inside the area, at its very edge, and a hair outside it.
-        assert!(reaches_vertical(area, egui::pos2(area.right(), 100.0)));
-        assert!(reaches_vertical(area, egui::pos2(area.right() - 2.0, 100.0)));
-        assert!(reaches_vertical(area, egui::pos2(area.right() + 1.0, 100.0)));
+        assert!(reaches_vertical(area, Point { x: area.right(), y: 100.0 }));
+        assert!(reaches_vertical(area, Point { x: area.right() - 2.0, y: 100.0 }));
+        assert!(reaches_vertical(area, Point { x: area.right() + 1.0, y: 100.0 }));
         // And nearby, before it is touched.
-        assert!(reaches_vertical(area, egui::pos2(area.right() - 20.0, 100.0)));
+        assert!(reaches_vertical(area, Point { x: area.right() - 20.0, y: 100.0 }));
     }
 
     #[test]
     fn the_pointer_in_the_middle_of_the_page_does_not_widen_the_bar() {
         let area = area();
-        assert!(!reaches_vertical(area, egui::pos2(area.center().x, 100.0)));
-        assert!(!reaches_horizontal(area, egui::pos2(100.0, area.center().y)));
+        assert!(!reaches_vertical(area, Point { x: area.x + area.w / 2.0, y: 100.0 }));
+        assert!(!reaches_horizontal(area, Point { x: 100.0, y: area.y + area.h / 2.0 }));
     }
 
     #[test]
     fn the_bottom_bar_is_reached_without_leaving_the_window() {
         let area = area();
-        assert!(reaches_horizontal(area, egui::pos2(100.0, area.bottom())));
-        assert!(reaches_horizontal(area, egui::pos2(100.0, area.bottom() + 2.0)));
-        assert!(!reaches_horizontal(area, egui::pos2(100.0, area.top() + 5.0)));
+        assert!(reaches_horizontal(area, Point { x: 100.0, y: area.bottom() }));
+        assert!(reaches_horizontal(area, Point { x: 100.0, y: area.bottom() + 2.0 }));
+        assert!(!reaches_horizontal(area, Point { x: 100.0, y: area.y + 5.0 }));
     }
 }
