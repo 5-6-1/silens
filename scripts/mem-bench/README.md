@@ -71,6 +71,9 @@ $tool  = "..\..\target\mem-bench"
   配置，先自行移走；其它四家使用隔离 profile（`APPDATA`/`LOCALAPPDATA` 重定向）。
 - Winc 便携版的 `data\config.json` 会被每次运行重写（lsp 开/关与信任记录），隔离在复制到
   临时根目录的 `apps\winc` 下。
+- `lsp_rust` 场景下 idetea 以进程工作目录作为工作区根（交给 rust-analyzer 的 `rootUri`），
+  所以采样器在 `lsp = on` 时把它的工作目录设为 `fixtures\rustapp`；若从空目录启动，它不会
+  索引该 crate，整树内存会被低估（2027-01-02 之前的采样即如此）。
 - 采样器只做进程内存与窗口出现时间，不含 GPU 专用显存与磁盘 I/O；数值会随驱动、系统版本
   和后台负载波动，报告里请写明测量日期与方式（见 `docs/memory.md`）。
 - 仓库不提交原始采样结果与临时样板；检查用的一次性脚本留在本地 `.dsh-tools/`。

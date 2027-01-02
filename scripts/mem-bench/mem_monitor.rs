@@ -449,6 +449,12 @@ fn prep_command(
             let enabled = if lsp == "on" { "true" } else { "false" };
             fs::write(dir.join("config.toml"), format!("[lsp]\nenabled = {enabled}\n"))
                 .map_err(|e| format!("write idetea config: {e}"))?;
+            if lsp == "on" {
+                // idetea hands the process working directory to rust-analyzer as its project
+                // root. Started from the empty scratch folder it would open an empty project
+                // and the server would never index the fixture crate.
+                cmd.current_dir(&bench.fixture_root);
+            }
         }
         "lite" => {
             cmd.env("LITE_USERDIR", &lite_user);
