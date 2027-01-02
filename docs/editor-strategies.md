@@ -264,8 +264,8 @@ Winc 的优势是一套**垂直整合**的栈（winit 窗口 + CPUI 控件/布�
   （OpenGL）；`wgpu` 在驱动不可用时回退到 CPU shell（`hdrshot-egui-backend 0.2` +
   `softbuffer 0.4` + winit 0.30 的独立绘制路径，源码注释称 WARP 软适配器约每百万像素
   150 ms，而这个 CPU 绘制器一屏约 5 ms）。`renderer = software` / `--software` /
-  `SILENS_RENDERER=software` 是显式低内存选项；`docs/conventions.md` 已明确**默认渲染器
-  不得设为 software**。
+  `SILENS_RENDERER=software` 是可选的低内存路径；用户已于 2027-01-02 解除“默认渲染器
+  不得设为 software”的约束，它也可以成为默认值（需同时评估手感）。
 - **文本与内存**：
   - 文本/rope 来自 vendored Zed 的 rope/多片文本模型，正常文件整篇进 rope；`load_guard`
     `AUTO_LOAD_BYTES = 64 MiB`、原有 `READ_ONLY_BYTES = 32 MiB`、`MAX_EDIT_BYTES = 8 MiB`、
@@ -273,10 +273,13 @@ Winc 的优势是一套**垂直整合**的栈（winit 窗口 + CPUI 控件/布�
     切到可编辑时才读，仍受护栏限制。
   - Markdown：`PAGE_BUDGET_BYTES = 1 MiB`，只读面超过 1 MiB 或编辑模式时走共享文本视图
     （不再保留整页排版）；1 MiB 以内仍整页排版。
-  - 字体全部系统字体整读 + 字形/图集约 53.5 MiB；语法用 syntect 5.3 + two-face 0.5。
-  - 数据：改前空闲 446.1 MiB；改后 idle 445.4、open_100mb 467.2、markdown 461.4；
-    software 选项 idle 108.8、100MB 143.1、markdown 129.4；首窗最新测量 189–332 ms；
-    LSP 整树 871.0 MiB（RA 约 428，与 lite/winc 相当；差距几乎全部来自主进程基线）。
+  - 字体：`install_fonts` 安装 13 个 face，原始字节 56,889,340（54.25 MiB）；`SILENS_MEM_FACTS`
+    阶段日志显示 software 的字体安装阶段 Private 增量约 63.7 MB（60.8 MiB），是最大单一可控项；
+    语法用 syntect 5.3 + two-face 0.5。
+  - 数据：改前空闲 446.1 MiB；改后（wgpu）idle 445.4、open_100mb 467.2、markdown 461.4；
+    software 最新（映射索引去重后）idle 110.2、100MB 132.7、markdown 131.3；默认组首窗
+    189–332 ms，software 组 286–360 ms；LSP 整树 wgpu 871.0、software 544.0（RA 约 415–427，
+    余量主要在 117.5 MiB 的 software 主进程；详见 [`memory.md`](memory.md)）。
 - **手感侧现状**：egui 自带滚动/输入批处理；silens 没有像 Winc 那样用 DWM 合成信号驱动
   帧、没有为滚轮整格做 125 ms 缓出与同向续接，也没有 ClearType 子像素路径；但本轮也没有
   silens 的运行时帧延迟数据，无法把“体感差距”拆成具体分值。这是下一步量化任务的入口。
@@ -306,24 +309,25 @@ Toolhelp32 整树、隔离 profile、每场景 3 轮、中位数；LSP off 指�
 
 ### 3.2 silens 改前 / 改后 / software（主进程 Private MiB）
 
-来源：[`memory.md`](memory.md) 第 89-128 行。改后＝64 MiB 自动整读上限 + 1 MiB Markdown
-页预算；software＝显式 `--silens-renderer software`，默认仍为 wgpu/D3D12。
+来源：[`memory.md`](memory.md) 的复测表。改后＝64 MiB 自动整读上限 + 1 MiB Markdown
+页预算；software＝显式 `--silens-renderer software`，取映射索引去重后的 3 轮中位（默认仍为
+wgpu/D3D12；去重前的旧 software 数据见 memory.md）。
 
-| 场景 | 改前 | 改后（默认 wgpu） | 变化 | software 选项 |
+| 场景 | 改前 | 改后（默认 wgpu） | 变化 | software 最新中位 |
 |---|---:|---:|---:|---:|
-| idle | 446.1 | 445.4 | -0.7 | 108.8 |
-| open_1mb | 456.4 | 456.6 | +0.2 | 128.0 |
-| open_10mb | 483.2 | 481.1 | -2.1 | 154.1 |
-| open_100mb | 729.6 | 467.2 | **-262.4** | 143.1 |
-| code_8mb_rs | 477.2 | 479.0 | +1.8 | 153.4 |
-| json_4mb_json | 488.4 | 490.5 | +2.1 | 154.1 |
-| longline_4mb_txt | 469.5 | 473.3 | +3.8 | 136.3 |
-| markdown_2mb_md | 638.2 | 461.4 | **-176.8** | 129.4 |
-| table_2mb_csv | 483.7 | 481.3 | -2.4 | 147.5 |
+| idle | 446.1 | 445.4 | -0.7 | 110.2 |
+| open_1mb | 456.4 | 456.6 | +0.2 | 129.7 |
+| open_10mb | 483.2 | 481.1 | -2.1 | 154.6 |
+| open_100mb | 729.6 | 467.2 | **-262.4** | **132.7** |
+| code_8mb_rs | 477.2 | 479.0 | +1.8 | 153.0 |
+| json_4mb_json | 488.4 | 490.5 | +2.1 | 157.2 |
+| longline_4mb_txt | 469.5 | 473.3 | +3.8 | 139.6 |
+| markdown_2mb_md | 638.2 | 461.4 | **-176.8** | 131.3 |
+| table_2mb_csv | 483.7 | 481.3 | -2.4 | 147.1 |
 
 改后主进程 Working Set（silens）：idle 471.8、open_100mb 583.5（改前 842.6）、
-markdown_2mb_md 488.5（改前 636.9）。software 的 Working Set：idle 125.6、
-open_100mb 247.7、其余 146–171。
+markdown_2mb_md 488.5（改前 636.9）。最新 software 的 Working Set：idle 127.0、
+open_100mb 248.2，其余（按场景）148.1–172.0。
 
 ### 3.3 LSP on 整树公平复测（`lsp_rust`，3 轮中位）
 
@@ -335,6 +339,11 @@ open_100mb 247.7、其余 146–171。
 | 整树 Private（MiB） | 871.0 | 642.8 | 453.2 | **441.6** | 773.8 |
 | 整树 Working Set（MiB） | 951.1 | 701.7 | 527.1 | 519.2 | 834.3 |
 | 首窗可见时间（ms） | 212 | 280 | 266 | 129 | 120 |
+
+silens 改用 software 渲染的同类测量（2027-01-02，3 轮中位）：主进程 Private 117.5 [117.3–119.8]、
+整树 Private 544.0 [541.8–554.4]、整树 Working Set 614.1 [613.5–622.1]、首窗 258 [217–318] ms；
+子进程约 424.2–437.1 MiB（rust-analyzer 约 414.5–427.3、rustup 2.8、conhost 1.2、两个
+proc-macro-srv 各 2.9）。software silens 整树低于 idetea/ochrepad，仍高于 lite/winc。
 
 ### 3.4 历史批次补充指标（2026-12-27，5 家 × 7 场景，8000 ms 末次采样）
 
@@ -396,9 +405,11 @@ open_100mb 247.7、其余 146–171。
   （旧批次 101.6 MiB）；LSP 整树 642.8 MiB。
 - **ochrepad 是 egui 类的高基线**：空闲 356.6 MiB，100 MB 475.6 MiB（只读 Viewer），
   Markdown 398.0 MiB，LSP 整树 773.8 MiB；有语法/缓存上限但基线降不到 Winc/lite 区间。
-- **silens**：两处自伤已修（100 MB -262 MiB、Markdown -177 MiB），但默认路径基线仍最高；
-  显式 software 能把基线降到约 109 MiB，但默认渲染器不得为 software，且 software 仍高于
-  lite/Winc 的 idle 与多数小文件场景。
+- **silens**：两处自伤已修（100 MB -262 MiB、Markdown -177 MiB），映射索引重复又修掉
+  100 MB 的 10.4 MiB；但 auto/wgpu 默认路径基线仍最高。software 已把 idle 降到 110.2 MiB、
+  100MB 132.7、Markdown 131.3，LSP 整树 871.0→544.0；software 仍高于 lite/Winc 的 idle、
+  小文件与整树（544.0 对 441.6/453.2）。2027-01-02 起 software 可作为默认候选，110 MiB
+  的来源已拆清：字体安装约 64 MB、窗口/表面约 26 MB、首帧后保留约 12 MB、进程底约 13 MB。
 
 ---
 
@@ -421,12 +432,13 @@ open_100mb 247.7、其余 146–171。
    - 高成本：ClearType 子像素抗锯齿与 hinting 需要脱离 egui 的灰阶字形图集，改文本
      光栅/着色路径；在投入前先做小样对比（同一字体、字号、缩放下与 egui 灰阶的截屏）。
      本轮不建议直接改动。
-4. **内存方向**：现有 64 MiB 自动整读上限与 Markdown 1 MiB 页预算是正确的止损，但若要
-  追平 Winc/lite 的“文件级”，需要把 1–64 MiB 编辑面也改成磁盘驻留/分块索引 + 编辑片段
-  表（Winc `LargeText` 路线），这会牵动 silens 的文本/rope/编辑/撤销/搜索/语法整套链路，
-  属于大工程；短期可先做字体按需加载（上限收益约 53.5 MiB）。严格逐场景目标仍按
-   [`memory.md`](memory.md) 的评估：在不换窗口/绘图层的前提下达不到，默认渲染器不得改为
-   software 是硬约束。
+4. **内存方向**：现有 64 MiB 自动整读上限、Markdown 1 MiB 页预算与映射索引去重（100 MB
+   143.1→132.7 MiB）是正确的止损；software 约 110 MiB 已拆清：字体安装 +63.7 MB 是最大
+   可控项（13 个 face 原始 56.9 MB，其中 CJK bold+Hangul 共 30.34 MB 可按需延迟，乐观估计
+   idle 可降到约 75–80 MiB，需实现与中文/韩文显示验收）。若要继续追平 Winc/lite 的
+   “文件级”，还需把 1–64 MiB 编辑面也改成磁盘驻留/分块索引 + 编辑片段表（Winc `LargeText`
+   路线），并替换 egui/窗口层，属于大工程。严格逐场景目标仍按 [`memory.md`](memory.md)
+   的评估；2027-01-02 起允许把 software 作为默认候选，但切换前要先量化整屏重绘的手感。
 5. **是否重做 UI/渲染栈**：若你的优先级是 Winc 那种整体质感（而不是单纯省内存），建议
    把它作为独立的设计立项评估（类似 Winc 的自有轻量 UI + CPU 自绘 + 清晰字体路径能同时
    解决基线与手感），而不是在现有 egui/wgpu 上继续做补丁式优化；评估需覆盖现有 egui 依赖
@@ -438,7 +450,7 @@ open_100mb 247.7、其余 146–171。
 ## 参考
 
 - [`memory.md`](memory.md)：内存测量方法、数据、LSP 公平复测、严格目标评估。
-- `docs/conventions.md`「渲染器」：默认渲染器不得设为 software。
+- `docs/conventions.md`「渲染器」：渲染器选项与默认值取舍（software 已可为默认）。
 - 对手源码位置（按版本目录）：`Winc-0.3.1030/crates/winc-app/src`、
   `lite-anvil-2.18.7/anvil-core/src`、`idetea-0.29.1/crates`、`ochrepad-0.5.0/crates`；
   silens 对手副本的获取与放置见 `scripts/mem-bench/README.md`。

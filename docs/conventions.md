@@ -43,11 +43,11 @@
 
 ## 渲染器
 
-- **默认渲染器不得设为 `software`**（CPU 自绘）：默认保持 `auto`（当前为 wgpu/D3D12）。
-  `software` 与 `glow` 只能作为用户显式选择（设置页、`--software`、`SILENS_RENDERER=…`）的
-  低内存备选，不能成为默认值，也不能被任何“省内存”自动切换逻辑选中。
-- 内存优化不得以默认切到 software 换取数字；默认路径下的内存治理必须保留现有 GPU 渲染与
-  交互性能。
+- `auto` 当前解析为 wgpu/D3D12。`software`（CPU 自绘）与 `glow`（OpenGL）是可选路径，可在
+  设置页、`--software`、`SILENS_RENDERER=…` 显式选择；`software` 也可以成为默认值
+  （2027-01-02 用户解除“默认渲染器不得设为 software”的约束）。
+- 调整默认渲染器时同时评估内存与交互手感（software 有整屏重绘代价），并用实测数据说明
+  取舍，不以单一内存指标替代对手感的评估。
 
 ## 提交
 
