@@ -35,8 +35,6 @@ mod paths;
 pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
-#[path = "cpui_ui/mod.rs"]
-mod cpui_ui;
 mod settings;
 #[path = "runtime/software_present.rs"]
 mod software_present;
@@ -316,10 +314,6 @@ fn main() -> eframe::Result {
     });
     let mut app = App::new();
     app::startup_open::open(&mut app);
-    if cpui_ui::enabled() {
-        cpui_ui::run(app);
-        return Ok(());
-    }
 
     renderer::open(app)
 }
