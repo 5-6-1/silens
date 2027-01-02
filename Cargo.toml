@@ -7,21 +7,15 @@ license = "GPL-3.0-or-later"
 readme = "README.md"
 publish = false
 
-# GUI shell. Both wgpu (default) and glow backends are compiled in; see the note below.
 [dependencies]
 # The text model: rope, anchors, transactions, undo, change notifications.
 # Vendored from Zed (see vendor/zed/README.md for provenance and licence).
 text = { path = "vendor/zed/text" }
 rope = { path = "vendor/zed/rope" }
 clock = { path = "vendor/zed/clock" }
-# Two backends on purpose: `wgpu` (D3D12 on Windows) draws by default; `glow` (OpenGL) can be
-# asked for by name. Windows ships a software D3D12 adapter (WARP), while OpenGL has no 2.0
-# software fallback at all. A broken display driver still falls back to the CPU shell.
-eframe = { version = "0.38", default-features = false, features = ["glow", "wgpu", "default_fonts", "accesskit"] }
-egui = "0.38"
-# The CPU-drawn UI toolkit being ported in beside egui. Gated while the migration is in flight:
-# the shipped frontend is still eframe/egui, and nothing here is exposed to readers yet.
-cpui = { version = "=0.5.0", optional = true }
+# The only UI toolkit: the egui/eframe frontend is frozen at tag `egui-reference` and removed
+# from this tree; CPUI is now the sole frontend while its migration lands in place.
+cpui = "=0.5.0"
 rfd = "0.17"
 
 # Read-only large files: map the file instead of reading it, so opening a 500 MB (or
@@ -41,12 +35,7 @@ regex = "1"
 serde_json = "1"
 csv = "1.3"
 pulldown-cmark = { version = "0.13", default-features = false }
-# `image` + `file` are what `install_image_loaders` needs to read a PNG off the disk; until the
-# vendored renderer left the tree they came in through its `load-images` feature.
-egui_extras = { version = "0.38", features = ["image", "file"] }
-# The loaders above only decode what `image` was built with, and its defaults bring PNG and BMP
-# alone — so a JPEG, GIF or WebP opened under this viewer's own suffix list drew a red triangle.
-# Name every codec the image configuration admits, or admit only what can be drawn.
+# The image configuration decodes what `image` was built with; name every codec it admits.
 image = { version = "0.25", default-features = false, features = [
     "png",
     "jpeg",
@@ -65,29 +54,13 @@ resvg = "0.49"
 unicode-bidi = "0.3"
 zip = "9"
 
-# Reading the clipboard for the right-click menu's paste. egui only hands us a paste when
-# the platform sends one, so a menu row has to ask for the text itself. Text only: the
-# default features of arboard pull in an image codec for pasting pictures, which this
-# viewer does not do.
+# Clipboard text for the context menu's paste. Text only.
 arboard = { version = "3", default-features = false }
 
-# A window that paints with the CPU, for machines whose display driver cannot start at all:
-# `wgpu` then only offers WARP, which charges ~150 ms per megapixel — 477 ms for one screenful
-# of this viewer, against 5 ms for this painter. Pure Rust, no C toolchain.
-hdrshot-egui-backend = "0.2"
-softbuffer = "0.4"
-winit = "0.30"
-# `clipboard` is what turns egui's copy/cut/paste into real clipboard traffic: without it the
-# CPU shell can select text but neither copy it out nor paste into it.
-egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
 fluent-bundle = "0.16"
 fluent-syntax = "0.12"
 sys-locale = "0.3"
 unic-langid = "0.9"
-
-[features]
-default = []
-cpui = ["dep:cpui"]
 
 [build-dependencies]
 # Windows icon + file properties, compiled by rc.exe at build time. The toml feature is
@@ -145,11 +118,3 @@ opt-level = 3
 # though the rest of the binary is built for size.
 [profile.release.package.collections]
 opt-level = 3
-
-[patch.crates-io]
-# The text layout has no bidi and its `Galley` cannot be re-ordered from outside the crate, so
-# right-to-left rows need two small additions inside it: `mirror_rows` and `visual_x`.
-epaint = { path = "vendor/epaint" }
-# The CPU rasterizer ships compiled against egui 0.37 and has no 0.38 release, so it is vendored
-# here and ported to the current egui version.
-hdrshot-egui-backend = { path = "vendor/hdrshot-egui-backend" }
