@@ -46,8 +46,9 @@ impl Mapped {
         // reader edits elsewhere can be replaced under us, which is why this type only ever reads
         // and why a changed file is remapped by the caller (see `App::open`).
         let map = Arc::new(unsafe { Mmap::map(&file)? });
+        crate::software_shell::mem_facts::report("mapped_open", &[("size", map.len() as u64)]);
         let index = Arc::new(Index {
-            starts: RwLock::new(Vec::with_capacity((map.len() / 40).max(1))),
+            starts: RwLock::new(Vec::new()),
             scanned: AtomicU64::new(0),
             done: AtomicBool::new(false),
             len: map.len() as u64,
@@ -193,35 +194,39 @@ impl Mapped {
 /// Record every line start, publishing a batch at a time so the viewer can already scroll.
 fn scan(map: Arc<Mmap>, index: Arc<Index>) {
     let bytes: &[u8] = &map;
-    let mut starts = Vec::with_capacity(bytes.len() / 40 + 2);
-    starts.push(0u64);
+    if let Ok(mut starts) = index.starts.write() {
+        starts.push(0u64);
+    }
     let mut scanned = 0usize;
     while scanned < bytes.len() {
         let end = (scanned + SCAN_CHUNK).min(bytes.len());
-        for (offset, byte) in bytes[scanned..end].iter().enumerate() {
-            if *byte == b'\n' {
-                starts.push((scanned + offset) as u64 + 1);
+        // Scan straight into the published index. A private staging vector doubled the index
+        // while the scan ran, and pre-sizing it from the file length over-reserved on files with
+        // few, long lines.
+        if let Ok(mut starts) = index.starts.write() {
+            for (offset, byte) in bytes[scanned..end].iter().enumerate() {
+                if *byte == b'\n' {
+                    starts.push((scanned + offset) as u64 + 1);
+                }
             }
         }
         scanned = end;
         index.scanned.store(scanned as u64, Ordering::Release);
-        // Publish only what is new. Republishing the whole vector copied 13 MB on every chunk,
-        // which held the write lock long enough for the painter to wait behind it.
-        if let Ok(mut shared) = index.starts.write() {
-            let known = shared.len();
-            if known < starts.len() {
-                shared.extend_from_slice(&starts[known..]);
-            }
-        }
     }
-    if let Ok(mut shared) = index.starts.write() {
-        let known = shared.len();
-        if known < starts.len() {
-            shared.extend_from_slice(&starts[known..]);
-        }
+    if let Ok(mut starts) = index.starts.write() {
+        starts.shrink_to_fit();
     }
     index.scanned.store(bytes.len() as u64, Ordering::Release);
     index.done.store(true, Ordering::Release);
+    let (lines, capacity) = index.starts.read().map_or((0, 0), |s| (s.len(), s.capacity()));
+    crate::software_shell::mem_facts::report(
+        "mapped_scanned",
+        &[
+            ("size", bytes.len() as u64),
+            ("lines", lines as u64),
+            ("shared_capacity_bytes", capacity as u64 * 8),
+        ],
+    );
 }
 
 #[cfg(test)]
