@@ -4,7 +4,7 @@ use super::InputFacts;
 use crate::configure::input::InputEvent;
 
 impl InputFacts<'_> {
-    /// Whether a key press arrived this frame, matching egui's `key_pressed`.
+    /// Whether a key press arrived this frame, matching the frontend's `key_pressed`.
     pub(crate) fn pressed(&self, key: impl Into<crate::configure::input::Key>) -> bool {
         let key = key.into();
         self.events().iter().any(|event| {
@@ -160,7 +160,7 @@ impl InputFacts<'_> {
     }
 }
 
-/// Whether `event` is the key press egui's `consume_key` would claim for `modifiers` + `key`.
+/// Whether `event` is the key press a `consume_key` claim for `modifiers` + `key` would take.
 fn claimed_press(
     event: &InputEvent, modifiers: crate::configure::input::Modifiers,
     key: crate::configure::input::Key,

@@ -26,10 +26,10 @@ pub(crate) trait Host {
     fn previous_tab(&mut self);
 
     /// Paste the clipboard into the active editor, the way the edit menu does.
-    fn paste(&mut self, ctx: &egui::Context);
+    fn paste(&mut self);
 
     /// Apply a fold at the active editor's caret, the way the menu does.
-    fn fold(&mut self, op: crate::fold_op::FoldOp, ctx: &egui::Context);
+    fn fold(&mut self, op: crate::fold_op::FoldOp);
 
     /// The active editor's insertion point: the byte span its selection covers (or the caret),
     /// and the text that span holds. `None` when there is no editable document to write into.

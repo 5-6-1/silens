@@ -7,7 +7,7 @@
 use crate::*;
 
 impl App {
-    pub(crate) fn render_body(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn render_body(&mut self, ui: &mut cpui::Ui<'_>) {
         let index = self.active;
         // The instance belongs to the tab: created on first use and replaced only when the
         // tab's configuration or document no longer matches it.
@@ -113,14 +113,14 @@ impl App {
         }
         if parameter_changed {
             // The frame that saw the drag still drew the old width; show the new state now.
-            ui.ctx().request_repaint();
+            ui.request_repaint();
         }
         // A command can ask the page for a new projection, and that request lands after this
         // frame has been drawn. Ask for the frame that will honour it: an idle window does not
         // paint on its own, so without this the page keeps the picture from before the keystroke.
         let wants = self.instance().is_some_and(|render| render.wants_repaint());
         if wants {
-            ui.ctx().request_repaint();
+            ui.request_repaint();
         }
     }
 }

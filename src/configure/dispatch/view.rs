@@ -29,7 +29,7 @@ pub struct View<'a> {
     pub params: &'a ParameterValues,
     /// The body font of the active configuration: family and size together. A renderer that
     /// lays text out itself (Markdown, HTML) needs this, or the font picker does nothing here.
-    pub font: egui::FontId,
+    pub font: cpui::Font,
     /// The live text of the tab, when it has a buffer: the one model the reader is looking at, so
     /// a renderer draws this and not what was last read from disk. `None` means there is no buffer.
     #[allow(dead_code)]

@@ -23,12 +23,12 @@ impl Host for crate::App {
         crate::App::previous_tab(self);
     }
 
-    fn paste(&mut self, ctx: &egui::Context) {
-        crate::App::apply(self, crate::Action::Paste, ctx);
+    fn paste(&mut self) {
+        self.paste_from_clipboard();
     }
 
-    fn fold(&mut self, op: crate::fold_op::FoldOp, ctx: &egui::Context) {
-        crate::App::apply(self, crate::Action::Fold(op), ctx);
+    fn fold(&mut self, op: crate::fold_op::FoldOp) {
+        self.fold_op(op);
     }
 
     fn selection(&self) -> Option<(std::ops::Range<usize>, String)> {

@@ -63,6 +63,12 @@
   删除 `input_facts_backend.rs`；`input_facts_claims.rs` 只在保留快照上认领并排队复制文本，
   由 CPUI 壳调用 `Ui::copy_text` 转发。
 - 已改写文件通过 `rustfmt --edition 2024` 语法校验；整树仍红，尚未恢复 `cargo check` 通过。
+- 分发契约开始原地改型：`Render::draw/document_tools/overlays` 改收 `&mut cpui::Ui<'_>`，
+  `take_chords` 去掉 egui 上下文，`byte_at` 改收中性 `Point`；`View::font` 改 `cpui::Font`；
+  `Host::paste/fold` 去掉 egui 上下文，由 `App` 既有 `paste_from_clipboard`/`fold_op` 直接应答；
+  `typography::Family` 改为映射 `FontKind`（等宽=Mono、无衬线=Ui、衬线=Custom(0)、
+  自定义=Custom(1)，后两个字体栈待启动时注册）；`render_body` 改收 `&mut cpui::Ui<'_>`。
+  八类配置正文与 `app/ui` 仍待逐一改写。
 
 ## 失败模式与回滚
 

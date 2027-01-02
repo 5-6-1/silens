@@ -6,7 +6,7 @@ use super::{InputEvent, Modifiers};
 /// Everything the input layers may ask about a frame, in neutral terms.
 ///
 /// A frontend fills this from its own input state and hands it to
-/// `InputFacts::from_snapshot`; the egui adapter builds the same shape from `egui::Context`.
+/// `InputFacts::from_snapshot`; the CPUI capture path builds the same shape from `cpui::Input`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct InputSnapshot {
     /// The frame's events in neutral form, in the order the frontend reported them.

@@ -5,8 +5,9 @@
 //! [`Family`] through its font id, so the same face is used wherever the document is drawn.
 //! Wrapping is a separate window setting, not part of this choice.
 
+use cpui::{Font, FontKind};
+
 use crate::i18n;
-use egui::FontId;
 
 /// The families offered for body text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,19 +53,20 @@ impl Family {
         }
     }
 
-    /// The family name the font stack registers.
-    pub(crate) fn family(self) -> egui::FontFamily {
+    /// The CPUI font kind this family draws with. The app registers the serif and custom stacks
+    /// in that order at startup; without them CPUI falls back to its interface font.
+    pub(crate) fn kind(self) -> FontKind {
         match self {
-            Family::Mono => egui::FontFamily::Monospace,
-            Family::Serif => egui::FontFamily::Name("serif".into()),
-            Family::Sans => egui::FontFamily::Name("sans".into()),
-            Family::Custom => egui::FontFamily::Name("custom".into()),
+            Family::Mono => FontKind::Mono,
+            Family::Serif => FontKind::Custom(0),
+            Family::Sans => FontKind::Ui,
+            Family::Custom => FontKind::Custom(1),
         }
     }
 
     /// The font to draw body text with.
-    pub(crate) fn font_id(self, size: f32) -> FontId {
-        FontId::new(size, self.family())
+    pub(crate) fn font(self, size: f32) -> Font {
+        Font::new(self.kind(), size)
     }
 }
 
@@ -86,11 +88,12 @@ mod tests {
     }
 
     #[test]
-    fn a_font_id_carries_the_size_and_the_family() {
-        let font = Family::Serif.font_id(16.0);
+    fn a_font_carries_the_size_and_the_kind() {
+        let font = Family::Serif.font(16.0);
         assert_eq!(font.size, 16.0);
-        assert_eq!(font.family, egui::FontFamily::Name("serif".into()));
-        assert_eq!(Family::Mono.font_id(12.0).family, egui::FontFamily::Monospace);
+        assert_eq!(font.kind, FontKind::Custom(0));
+        assert_eq!(Family::Mono.font(12.0).kind, FontKind::Mono);
+        assert_eq!(Family::Sans.font(12.0).kind, FontKind::Ui);
     }
 
     #[test]

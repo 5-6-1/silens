@@ -1,6 +1,6 @@
 //! The traits a renderer implements: painting, identity, and the knobs it offers.
 
-use egui::Ui;
+use cpui::Ui;
 use silens::types::document::{Data, Document};
 
 use super::aspect::Aspect;
@@ -26,13 +26,13 @@ pub trait Render {
 
     /// The renderer's own floating layers for this frame, and whether one is a modal.
     fn overlays(
-        &mut self, _ctx: &egui::Context, _selection: Option<(std::ops::Range<usize>, String)>,
+        &mut self, _ui: &mut Ui<'_>, _selection: Option<(std::ops::Range<usize>, String)>,
     ) -> Layers {
         Layers::default()
     }
 
     /// The document commands this renderer puts in the menu bar's middle slot.
-    fn document_tools(&mut self, _ui: &mut Ui) -> Option<Command> {
+    fn document_tools(&mut self, _ui: &mut Ui<'_>) -> Option<Command> {
         None
     }
 
@@ -68,15 +68,15 @@ pub trait Render {
     /// the commands they stand for. `selection` is the active editor's selected text. `None`
     /// means no chord fired; `Some` with an empty list means the renderer consumed a chord itself.
     fn take_chords(
-        &mut self, _ctx: &egui::Context, _input: &crate::configure::input_facts::InputFacts<'_>,
-        _selection: &str, _editable: bool,
+        &mut self, _input: &crate::configure::input_facts::InputFacts<'_>, _selection: &str,
+        _editable: bool,
     ) -> Option<Vec<Command>> {
         None
     }
 
     /// The source byte under a point of this renderer's own surface, for in-place editing.
     /// Renderers that cannot answer (a PDF, a foreign page) leave it at `None` and stay read-only.
-    fn byte_at(&self, _pos: egui::Pos2) -> Option<usize> {
+    fn byte_at(&self, _pos: crate::configure::input::Point) -> Option<usize> {
         None
     }
 
