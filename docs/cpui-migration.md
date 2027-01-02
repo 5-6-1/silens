@@ -98,7 +98,8 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 - 端口补上帧调度：`ShellPort::request_repaint`/`request_repaint_after`，备份定时
   （`backup_dirty`）、大文件加载的让路与延迟读取（`start_a_pending_load` 改为显式接收
   本帧 `&InputFacts`）、LSP 重命名与片段输入（`ensure_live`/`handle_keys`/`cancel`/
-  `confirm`）不再接触 `egui::Context`；`poll_pointer` 去掉未用参数。其余 2004 个测试与
+  `confirm`）不再接触 `egui::Context`；`poll_pointer` 去掉未用参数。原有 2004 个测试加
+  `shell_port` 守卫测试（共 2005 通过、2 忽略）与
   `clippy --all-targets -- -D warnings` 通过，大文件加载单测在默认上下文中显式捕获输入事实。
 - 下一步：`InputFacts` 的快照采集与认领回写仍绑定 `egui::Context`，大文件加载调用处还需
   显式捕获事实。先把输入事实拆成中性快照 + 认领后端（egui 后端保留原语义，CPUI 后端只
