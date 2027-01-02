@@ -189,6 +189,12 @@ rustc --edition 2024 -O scripts\mem-bench\fixtures.rs -o target\mem-bench\fixtur
 # 采样与汇总（--data / --apps-src 指向样本目录与对手便携副本目录，见 README）
 target\mem-bench\mem_monitor.exe --editors silens --scenarios idle,open_1mb,open_10mb,open_100mb,code_8mb_rs,json_4mb_json,longline_4mb_txt,markdown_2mb_md,table_2mb_csv --lsp off --reps 3 --out after.tsv --log after_runs.tsv
 target\mem-bench\summarize.exe after.tsv after_summary.md
+# 低内存选项（软件渲染）
+target\mem-bench\mem_monitor.exe --editors silens --silens-renderer software --scenarios idle,open_1mb,open_10mb,open_100mb,code_8mb_rs,json_4mb_json,longline_4mb_txt,markdown_2mb_md,table_2mb_csv --lsp off --reps 3 --out software.tsv --log software_runs.tsv
+target\mem-bench\summarize.exe software.tsv software_summary.md
+# LSP 整树公平复测（五家，lsp_rust，LSP on；采样器会把 idetea 的 cwd 设为 fixtures\rustapp）
+target\mem-bench\mem_monitor.exe --editors silens,idetea,lite,winc,ochrepad --scenarios lsp_rust --lsp on --reps 3 --out lsp.tsv --log lsp_runs.tsv
+target\mem-bench\summarize.exe lsp.tsv lsp_summary.md
 ```
 
 上一轮实测使用的样本在 `%TEMP%\editor-fair-bench\work\data`、对手便携副本在
