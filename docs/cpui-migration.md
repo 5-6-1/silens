@@ -64,8 +64,19 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 - `docs/framework.md` 同步更正配置表为八项（只读是参数不是配置）以及两条身体的真实契约。
   已通过 `cargo check`、`cargo clippy --all-targets -- -D warnings`（默认与 `--features cpui`
   两套）与默认 `cargo test`（1999 通过、2 忽略、集成 9 通过）。
-- 下一步：按框架真实帧顺序实现 CPUI 宿主/壳层，把 `App` 的命令与输入事实从 `egui::Context`
-  解耦，再逐配置提供 `cpui_render` 实现；目前尚无 CPUI 渲染器。
+- 首个 CPUI 渲染器落地：`src/configure/json/cpui.rs` 实现 `CpuiRender`，由
+  `JsonConfigure::cpui_render` 返回（仅 `feature = "cpui"`）。容器展开状态由渲染器自己按
+  路径维护（默认展开规则与 egui 端一致：深度 < 2 且子项 ≤ 500），可见行压平后交给
+  `cpui::List` 虚拟化绘制；叶子右键菜单提供复制路径/值；`scroll_offset` 与 CPUI 的
+  `(row, within-row)` 滚动状态互转。无头测试用 `cpui::Context::frame` + `Offscreen` 真实
+  绘制三帧并检查像素变化，另有展开/折叠/超大容器行数单测
+  （`src/configure/json/cpui_tests.rs`）。
+- 已知契约债：`CpuiView` 仍带 `&Palette`（其字段为 `egui::Color32`）与 `&mut Cache`
+  （内部为 egui 纹理），并非真正“不依赖 egui 类型”。JSON 渲染器尚未用到 `cache`，但
+  继续迁移前应把调色板换成 CPUI 自有颜色类型、把纹理/缓存下沉到各渲染器自己的 CPUI
+  状态，否则删除 egui 时契约无法存活。
+- 下一步：清理 `CpuiView` 的 egui 类型泄漏，然后按框架真实帧顺序实现 CPUI 宿主/壳层，
+  把 `App` 的命令与输入事实从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

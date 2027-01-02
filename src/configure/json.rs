@@ -4,6 +4,8 @@
 //! take their ids from the value path, so expanding state survives frames without
 //! extra bookkeeping.
 
+#[cfg(feature = "cpui")]
+mod cpui;
 mod tree;
 
 use crate::i18n::{self, Val};
@@ -229,6 +231,11 @@ impl RenderConfigure for JsonConfigure {
     /// The tree is built from `View::source`, so the shell has to hand it over.
     fn reads_source(&self) -> bool {
         true
+    }
+
+    #[cfg(feature = "cpui")]
+    fn cpui_render(&self, _doc: &Document) -> Option<Box<dyn crate::configure::CpuiRender>> {
+        Some(Box::new(cpui::JsonCpuiRender::new()))
     }
 }
 
