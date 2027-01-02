@@ -35,6 +35,8 @@ mod paths;
 pub(crate) use self::mcp::*;
 mod theme;
 pub(crate) use self::theme::*;
+#[path = "cpui_ui/mod.rs"]
+mod cpui_ui;
 mod settings;
 #[path = "runtime/software_present.rs"]
 mod software_present;
@@ -313,26 +315,11 @@ fn main() -> eframe::Result {
         let _ = crate::syntax_packs::set();
     });
     let mut app = App::new();
-    // Startup order: an explicit path, else the previous session, else the
-    // last address. Restoring first would open duplicates of the same file.
-    let startup = app::startup::startup_path();
-    if let Some(path) = startup {
-        // A path that is not there used to land on the start page without a word, which looks
-        // exactly like the reader's file having been lost. Say which path could not be opened.
-        if path.exists() {
-            app.open(path);
-        } else {
-            app.notice_error(i18n::tf(
-                "open-missing",
-                &[("path", i18n::Val::Str(path.display().to_string()))],
-            ));
-        }
-    } else if !app.settings.session.is_empty() {
-        app.restore_session();
-    } else if let Some(last) = app.settings.last_path.clone() {
-        app.open(last);
+    app::startup_open::open(&mut app);
+    if cpui_ui::enabled() {
+        cpui_ui::run(app);
+        return Ok(());
     }
-    app.restore_backups();
 
     renderer::open(app)
 }
