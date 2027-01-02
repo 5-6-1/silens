@@ -55,6 +55,9 @@ $tool  = "..\..\target\mem-bench"
   `open_1mb`、`open_10mb`、`open_100mb`、`code_8mb_rs`、`json_4mb_json`、
   `longline_4mb_txt`、`markdown_2mb_md`、`table_2mb_csv`、`lsp_rust`），每轮按轮换顺序启动。
 - 只测 silens 可用 `--editors silens --lsp off --scenarios idle,open_100mb,...`。
+- 指定 silens 的渲染后端：`--silens-renderer software`（或 `auto` / `wgpu` / `glow`），等价于
+  只给 silens 进程设置 `SILENS_RENDERER`；用于对比默认 GPU 与 CPU 路径的内存（见
+  `docs/memory.md`“低内存选项”）。不传则沿用被测程序自己的设置/自动选择。
 - `--data` 指向 `editor-fair-bench\work\data` 是为了复用旧基准样本；用 `fixtures.exe` 新生成
   的目录也可以，大小一致（json-4mb.json 可能相差 1 字节，属生成器取整差异）。
 - 临时根目录是 `%TEMP%\silens-mem-bench`：`profiles/` 每次运行前清理，`fixtures\rustapp`

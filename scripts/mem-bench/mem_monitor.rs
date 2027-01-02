@@ -324,6 +324,7 @@ struct Bench {
     real_appdata: PathBuf,
     silens_exe: PathBuf,
     rust_analyzer: PathBuf,
+    silens_renderer: Option<String>,
 }
 
 impl Bench {
@@ -533,6 +534,12 @@ fn run_one(
         return Err(format!("exe missing: {}", exe.display()));
     }
     let (mut cmd, pdir) = prep_command(bench, editor, scenario, lsp, rep, &exe)?;
+    if editor == "silens"
+        && let Some(renderer) = &bench.silens_renderer
+    {
+        // SILENS_RENDERER outranks the settings file for this single launch.
+        cmd.env("SILENS_RENDERER", renderer);
+    }
     let launch = Instant::now();
     let mut child = cmd.spawn().map_err(|e| format!("spawn {}: {e}", exe.display()))?;
     let pid = child.id();
@@ -725,6 +732,7 @@ fn main() {
     let mut data_opt: Option<PathBuf> = None;
     let mut silens_opt: Option<PathBuf> = None;
     let mut rust_analyzer_opt: Option<PathBuf> = None;
+    let mut silens_renderer: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -743,9 +751,17 @@ fn main() {
             "--data" => data_opt = Some(PathBuf::from(next())),
             "--silens" => silens_opt = Some(PathBuf::from(next())),
             "--rust-analyzer" => rust_analyzer_opt = Some(PathBuf::from(next())),
+            "--silens-renderer" => {
+                let value = next().trim().to_ascii_lowercase();
+                if !matches!(value.as_str(), "auto" | "wgpu" | "glow" | "software") {
+                    eprintln!("--silens-renderer expects auto, wgpu, glow or software");
+                    std::process::exit(2);
+                }
+                silens_renderer = Some(value);
+            }
             "--help" | "-h" => {
                 println!(
-                    "usage: mem_monitor [--editors a,b] [--scenarios s1,s2] [--lsp off|on|both] [--reps N] [--out raw.tsv] [--log runs.tsv] [--apps-src DIR] [--data DIR] [--silens EXE] [--rust-analyzer EXE]"
+                    "usage: mem_monitor [--editors a,b] [--scenarios s1,s2] [--lsp off|on|both] [--reps N] [--out raw.tsv] [--log runs.tsv] [--apps-src DIR] [--data DIR] [--silens EXE] [--silens-renderer auto|wgpu|glow|software] [--rust-analyzer EXE]"
                 );
                 return;
             }
@@ -779,6 +795,7 @@ fn main() {
         real_appdata,
         silens_exe,
         rust_analyzer,
+        silens_renderer,
     };
     if let Err(e) = bench.setup() {
         eprintln!("setup failed: {e}");
