@@ -10,6 +10,7 @@
 
 use super::icons::{self, Glyph};
 use crate::Action;
+use crate::app::shell_port::ShellPort;
 use crate::theme::popup_metrics::{CONTEXT_W, ROW_H};
 
 #[path = "context_menu_lsp.rs"]
@@ -150,7 +151,7 @@ impl crate::App {
     ///
     /// Copying is reading, so it works in a read-only view; cutting changes the document, so it
     /// obeys the same rule as the keyboard.
-    pub(crate) fn copy_selection(&mut self, ctx: &egui::Context, cut: bool) {
+    pub(crate) fn copy_selection(&mut self, shell: &dyn ShellPort, cut: bool) {
         let allowed = cut && self.editable();
         let active = self.active;
         let Some(text) = (|| {
@@ -164,7 +165,7 @@ impl crate::App {
         })() else {
             return;
         };
-        ctx.copy_text(text);
+        shell.copy_text(text);
         if allowed {
             if let Some(state) = self.state.get_mut(active) {
                 state.edit.dirty = true;

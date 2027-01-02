@@ -27,6 +27,8 @@ pub(crate) mod context_menu;
 pub(crate) mod dialog;
 #[path = "launch/dropped.rs"]
 pub(crate) mod dropped;
+#[path = "egui_shell.rs"]
+mod egui_shell;
 #[path = "launch/file_dialog.rs"]
 pub(crate) mod file_dialog;
 #[path = "launch/files_window.rs"]

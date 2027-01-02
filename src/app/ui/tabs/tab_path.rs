@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use super::icons::Glyph;
+use crate::app::shell_port::ShellPort;
 use crate::*;
 
 /// A path as it is normally written in a terminal, Explorer, or another editor.
@@ -45,11 +46,11 @@ impl App {
     }
 
     /// Copy one tab's file address and say so in the status strip. False when there is no file.
-    pub(crate) fn copy_file_path(&mut self, ctx: &egui::Context, index: usize) -> bool {
+    pub(crate) fn copy_file_path(&mut self, shell: &dyn ShellPort, index: usize) -> bool {
         let Some(path) = self.file_path_of(index) else {
             return false;
         };
-        ctx.copy_text(path.to_string_lossy().into_owned());
+        shell.copy_text(path.to_string_lossy().into_owned());
         self.notice_info(i18n::t("notice-copied-path"));
         true
     }

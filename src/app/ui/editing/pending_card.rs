@@ -5,6 +5,7 @@
 //! closed a tab with the keyboard was stuck in front of a card that ignored Enter and Esc — and
 //! every key they pressed was typed into the document behind it.
 
+use crate::app::shell_port::ShellPort;
 use crate::configure::input_facts::InputFacts;
 use crate::*;
 
@@ -20,7 +21,7 @@ impl App {
     }
 
     /// Do what the answer says: 1 saves, 2 throws the edits away, 3 forgets the whole thing.
-    pub(crate) fn answer_pending(&mut self, choice: u8, ctx: &egui::Context) {
+    pub(crate) fn answer_pending(&mut self, choice: u8, shell: &dyn ShellPort) {
         let Some(pending) = self.pending else {
             return;
         };
@@ -33,7 +34,7 @@ impl App {
                 };
                 if saved {
                     self.pending = None;
-                    self.finish_pending(pending, ctx);
+                    self.finish_pending(pending, shell);
                 }
             }
             2 => {
@@ -47,7 +48,7 @@ impl App {
                     }
                 }
                 self.pending = None;
-                self.finish_pending(pending, ctx);
+                self.finish_pending(pending, shell);
             }
             3 => self.pending = None,
             _ => {}

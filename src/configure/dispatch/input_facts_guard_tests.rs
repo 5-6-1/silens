@@ -151,7 +151,7 @@ fn raw_input_is_read_only_in_the_shared_facts_and_platform_layers() {
         if relative == "src/configure/input_facts.rs"
             || relative == "src/configure/input_facts_claims.rs"
             || relative == "src/app/control/protocol/control_keys.rs"
-            || relative == "src/app/ui/menus/actions.rs"
+            || relative == "src/app/ui/egui_shell.rs"
         {
             continue;
         }

@@ -90,8 +90,14 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   （LSP 悬停/补全、重命名与片段输入、只读提示、键盘映射、配置快捷键、Markdown 分页、
   Hex、Helix 键位、指针与滚动）全部改读中性事件。2004 个测试（另 2 个忽略通过），
   `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings` 通过。
-- 下一步：把命令参数与 GUI 状态从 `egui::Context` 解耦，按真实帧顺序抽取 CPUI 可直接
-  消费的输入/命令边界，再逐配置提供 `cpui_render` 实现。
+- 命令侧的窗口副作用抽成端口：`src/app/shell_port.rs` 定义 `ShellPort`（复制文本、注入
+  快捷键、关闭窗口），`App::apply`、`copy_selection`、`copy_file_path`、
+  `finish_pending`、`answer_pending` 改收 `&dyn ShellPort`，不再直接写 egui 类型；
+  `src/app/ui/egui_shell.rs` 是 egui 的唯一实现，现有调用点与 2004 个测试（另 2 个忽略）
+  行为不变，`fmt`/`clippy --all-targets -- -D warnings` 通过。
+- 下一步：继续把其余窗口副作用（备份落盘、大文件加载启动、快捷键注入入口、LSP 提示）
+  收进 `ShellPort` 或后继端口，随后按真实帧顺序抽取 CPUI 可直接消费的输入/命令边界，
+  再逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

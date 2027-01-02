@@ -17,6 +17,7 @@ pub(crate) use crate::configure::plain::keys::helix;
 pub(crate) use crate::configure::plain::keys::*;
 pub(crate) mod ui;
 pub(crate) use self::ui::*;
+pub(crate) mod shell_port;
 pub(crate) mod startup_open;
 pub(crate) mod view;
 pub(crate) use self::view::*;

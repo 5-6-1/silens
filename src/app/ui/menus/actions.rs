@@ -3,10 +3,11 @@
 
 use crate::*;
 
+use crate::app::shell_port::ShellPort;
 use crate::configure::Aspect;
 
 impl App {
-    pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
+    pub(crate) fn apply(&mut self, action: Action, shell: &dyn ShellPort) {
         match action {
             Action::NewFile => self.new_untitled(),
             Action::Rename => {
@@ -48,7 +49,7 @@ impl App {
                 if self.any_dirty() {
                     self.pending = Some(Pending::Quit);
                 } else {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    shell.close_window();
                 }
             }
             Action::Undo if !self.editable() => {}
@@ -56,14 +57,17 @@ impl App {
             // must not offer a completion list (space then Ctrl+Z popped one out of nowhere).
             Action::Undo => self.undo_in_model(true),
             Action::Redo => self.undo_in_model(false),
-            Action::SelectAll => self.send_shortcut(ctx, egui::Key::A),
+            Action::SelectAll => shell.send_shortcut(
+                crate::configure::input::Key::A,
+                crate::configure::input::Modifiers::COMMAND,
+            ),
             // The clipboard items come from the right-click menu; the keyboard reaches the same
             // code by turning Ctrl+C/X into an event, so this writes the selection out directly.
-            Action::Copy => self.copy_selection(ctx, false),
+            Action::Copy => self.copy_selection(shell, false),
             Action::CopyPath => {
-                self.copy_file_path(ctx, self.active);
+                self.copy_file_path(shell, self.active);
             }
-            Action::Cut => self.copy_selection(ctx, true),
+            Action::Cut => self.copy_selection(shell, true),
             Action::Paste => self.paste_from_clipboard(),
             Action::FoldBlock => self.fold_at_caret(),
             Action::Fold(op) => self.fold_op(op),
@@ -103,27 +107,6 @@ impl App {
             | Action::LspCodeActions
             | Action::LspFormat => crate::app::ui::lsp::invoke_context(self, action),
         }
-    }
-
-    /// Inject a key chord so the focused text editor handles it as if pressed.
-    pub(crate) fn send_shortcut_with(
-        &self, ctx: &egui::Context, key: egui::Key, modifiers: egui::Modifiers,
-    ) {
-        ctx.input_mut(|input| {
-            for pressed in [true, false] {
-                input.events.push(egui::Event::Key {
-                    key,
-                    physical_key: None,
-                    pressed,
-                    repeat: false,
-                    modifiers,
-                });
-            }
-        });
-    }
-
-    pub(crate) fn send_shortcut(&self, ctx: &egui::Context, key: egui::Key) {
-        self.send_shortcut_with(ctx, key, egui::Modifiers::COMMAND);
     }
 
     pub(crate) fn toggle_mode(&mut self) {

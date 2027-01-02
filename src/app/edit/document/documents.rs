@@ -1,5 +1,6 @@
 //! Tab lifecycle, persistence, and the external-change watcher.
 
+use crate::app::shell_port::ShellPort;
 use crate::i18n::{self, Val};
 use crate::*;
 
@@ -38,12 +39,12 @@ impl App {
         self.close(index);
     }
 
-    pub(crate) fn finish_pending(&mut self, pending: Pending, ctx: &egui::Context) {
+    pub(crate) fn finish_pending(&mut self, pending: Pending, shell: &dyn ShellPort) {
         match pending {
             Pending::CloseTab(index) => self.close(index),
             Pending::Quit => {
                 self.persist();
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                shell.close_window();
             }
         }
     }
