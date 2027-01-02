@@ -12,7 +12,8 @@
 
 编辑模型只有一种：`vendor/zed` 里的 `text::Buffer`（rope + 锚点 + 事务 + 撤销）。`app/edit/document/doc.rs`
 是它的一层适配，把字节偏移换成绘制需要的字符列。大文件（≥ 32 MiB）先以 `mmap` 只读映射打开；
-默认 `auto_load_large = true` 时在约 350 ms 的空闲输入后整篇读入编辑器（受内存护栏约束）。
+默认 `auto_load_large = true` 时在约 350 ms 的空闲输入后整篇读入编辑器，但只对 32–64 MiB 的文件自动
+发生（`load_guard::AUTO_LOAD_BYTES`）；更大的文件保持只读映射，手动切到可编辑配置才整篇载入。
 设为 `false` 或选择只读配置时，文件保持在映射窗口中，不整篇进 rope。
 
 ## 模块图
@@ -138,8 +139,11 @@ Markdown 页面是另一扇门：`configure/markdown/page/page_keys.rs::keystrok
 ## 大文件与后台任务
 
 - `READ_ONLY_BYTES = 32 MiB`：打开时先走只读映射与窗口；状态栏与提示行说明原因。
-  `auto_load_large = true`（默认）时，约 350 ms 无输入后自动请求整篇载入（受内存护栏限制）。
-  `auto_load_large = false` 时保持只读映射；选择只读配置也会保持只读。
+  `auto_load_large = true`（默认）时，约 350 ms 无输入后自动请求整篇载入，只限
+  `load_guard::AUTO_LOAD_BYTES`（64 MiB）以内的文件；更大的文件保持只读映射，只有读者显式切到
+  可编辑配置时才整篇读入。`auto_load_large = false` 时同样保持只读映射；选择只读配置也会保持只读。
+- Markdown 超过 `PAGE_BUDGET_BYTES`（1 MiB）时，只读面不整页排版，改由共享文本视图绘制源码
+  （`wants_text_body(editable, bytes)`）；编辑面本来就是源码。小文件仍走整页排版。
 - 长行按 `LINE_CAP`（20 000 字符）截断测量；宽字符、换行索引、超大文件滚动都按切片做。
 - 后台任务只有 `app/control/` 的一种形状：起任务、报进度、可取消、结果落在同一个消息
   通道里；窗口不等待它完成再画下一帧。

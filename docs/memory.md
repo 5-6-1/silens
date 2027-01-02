@@ -1,0 +1,140 @@
+# 内存占用：量化、对手对比与策略
+
+测量日期 2027-01-02；数值单位 MiB。本文只记录方法与结论，脚本与原始日志在仓库外的
+`.dsh-tools/mem_monitor/`（未入库）。
+
+## 测量方法
+
+- 采样器（std-only Rust，Windows）：按候选进程 Toolhelp32 枚举整棵进程树，经
+  `GetProcessMemoryInfo` 读 Private Bytes 与 Working Set；窗口可见时间用 `EnumWindows`
+  轮询主进程顶层可见窗口。每个应用使用隔离 profile，逐轮轮换启动顺序。
+- 场景：空闲（idle，1000 ms 检查点）与打开 `open_1mb` / `open_10mb` / `open_100mb` /
+  `code_8mb_rs` / `json_4mb_json` / `longline_4mb_txt` / `markdown_2mb_md` /
+  `table_2mb_csv`（1000/3000/8000 ms 检查点取末次），以及 `lsp_rust`（打开 8 MB Rust 源文件并
+  等待 35000 ms）。每个场景 3 轮，表中为中位数 [最小–最大]。
+- 样本文件在 `%TEMP%\editor-fair-bench\work\data`，由旧对比脚本生成：
+  sample-100mb.txt 104,857,600；sample-10mb.txt 10,485,760；sample-1mb.txt 1,048,576；
+  code-8mb.rs 8,387,692；json-4mb.json 4,194,175；longline-4mb.txt 4,194,304；
+  markdown-2mb.md 2,095,368；table-2mb.csv 2,096,996。
+- 对手：idetea 0.29.1、lite-anvil 2.18.7（Lite XL 路线）、Winc 0.3.1030（原生 Win32 自绘）、
+  ochrepad 0.5.0（egui）。LSP off 指语言服务关闭后再启动；LSP on 是整棵树（主进程 + 语言
+  服务等子进程）。
+
+## 改动前的基线（LSP off，主进程 Private Bytes）
+
+| 场景 | silens | idetea | lite | winc | ochrepad | 最低者 |
+|---|---:|---:|---:|---:|---:|---|
+| idle | 446.1 | 159.6 | 22.4 | 10.8 | 356.6 | winc 10.8 |
+| open_1mb | 456.4 | 234.7 | 24.2 | 27.4 | 361.7 | lite 24.2 |
+| open_10mb | 483.2 | 254.5 | 38.1 | 38.1 | 379.3 | winc/lite 38.1 |
+| open_100mb | 729.6 | 526.0 | 179.4 | 26.8 | 475.6 | winc 26.8 |
+| code_8mb_rs | 477.2 | 268.8 | 40.2 | 35.9 | 382.6 | winc 35.9 |
+| json_4mb_json | 488.4 | 254.5 | 35.0 | 31.0 | 371.5 | winc 31.0 |
+| longline_4mb_txt | 469.5 | 246.7 | 38.0 | 31.3 | 385.4 | winc 31.3 |
+| markdown_2mb_md | 638.2 | 71.0 | 29.5 | 31.8 | 398.0 | lite 29.5 |
+| table_2mb_csv | 483.7 | 199.8 | 25.8 | 28.6 | 372.5 | lite 25.8 |
+
+对应 Working Set（silens）：idle 472.4、open_10mb 510.2、open_100mb 842.6、
+markdown_2mb_md 636.9；LSP on 整棵树 Private：silens 874.9（主进程 447 + rust-analyzer 约
+427 + 两个 proc-macro-srv 14.5×2 + rustup/conhost），idetea 249.9、lite 453、winc 437、
+ochrepad 777。idetea 的 rust-analyzer 只占 24 MiB，与其他四家约 430 MiB 不同，说明它在该
+场景没有把 workspace 索引起来，LSP 整树对比对它不公平，详见“仍存差距”。
+
+## 对手的做法（源码阅读，2027-01-02）
+
+- **Winc**：大文本 `LargeText` 原文留在磁盘上按需读，内存只存行索引检查点（64 行 / 64 KiB，
+  可低至 4 KiB）、编辑用的 piece table、128 KiB 的块读与有限位置记忆；界面与排版为原生
+  Win32 CPU 自绘。空闲 10.8 MiB、100 MB 文件 26.8 MiB、2 MB Markdown 31.8 MiB，是“近乎与
+  文件大小无关”的一端。
+- **lite-anvil**：行式 `Vec<String>` 缓冲区，配合多套有界缓存：token 缓存按行上限淘汰、语法
+  缓存 LRU 上限 8、撤销预算 64 MB、搜索缓存、LargeFileConfig 软/硬上限与性能策略。空闲
+  22.4 MiB，100 MB 文件 179.4 MiB。
+- **ochrepad**：同样是 egui，文本用 ropey，大文件有独立 Viewer 阈值（默认 256 MB）、高亮
+  上限 10 MB、换行缓存按行数封顶、按首字母分桶的补全词索引。它空闲就 356.6 MiB，属于
+  “框架基线高但文件级有界”的同类参照。
+- **idetea**：iced + 外部 iced-code-editor 组件，空闲 159.6 MiB；2 MB Markdown 71.0 MiB
+  说明它的页面排版/缓存没有按整页一次铺开。
+
+## silens 自身画像（改动前）
+
+- 空闲 446 MiB 的主因是 GPU 渲染路径的驱动/栈内存：同版本实测（单个空闲窗口，Private）
+  `renderer = software` 约 110 MiB、`glow` 约 130 MiB、`wgpu` + GL 约 124 MiB、`wgpu` +
+  Vulkan 约 360 MiB、`wgpu` + D3D12 约 428 MiB。叠加字体（约 53.5 MiB 字形/图集与字体栈）
+  与进程自身（约 7 MiB）。
+- 两处“自伤”式增长：
+  1. 32 MiB 以上的只读映射文件在空闲约 350 ms 后被自动整篇读入 rope（100 MB 场景
+     729.6 MiB，比空闲多 283.5 MiB）。
+  2. 2 MB Markdown 在只读面也做整页排版并保留布局（638.2 MiB，比空闲多 192.1 MiB）。
+
+## 已实现的策略
+
+只做有明确对照收益、且不改变默认交互行为的两条：
+
+1. **自动整篇读入的 64 MiB 上限**：新增 `load_guard::AUTO_LOAD_BYTES = 64 MiB` 与
+   `automatic(size)`（`src/app/control/state/load_guard.rs`）。`big_load::want_load` 与
+   `files.rs` 打开流程统一调用它：32–64 MiB 的文件在 `auto_load_large = true` 下仍在 350 ms
+   后整篇载入；超过 64 MiB 的文件保持只读映射，只有手动切到可编辑配置才整篇读入；仍受
+   原有内存护栏约束。≥ 32 MiB 的文件本来就由 `resolve_config` 归到 PLAIN（纯文本配置）。
+2. **大 Markdown 的只读面降级**：新增 `PAGE_BUDGET_BYTES = 1 MiB`
+   （`src/configure/markdown/mod.rs`）。`wants_text_body(editable, bytes)` 在
+   `editable || bytes > PAGE_BUDGET_BYTES` 时走共享文本视图（源码只读浏览）；编辑面本来
+   就画源码；1 MiB 以内的 Markdown 仍整页排版。为此 `Render::wants_text_body` 增加 `bytes`
+   参数，`body_dispatch.rs` 传入当前文档字节数。
+
+测试：`load_guard_tests` 两条（常量关系与边界语义）、`markdown::frame::large_tests` 三条；
+文档 `docs/architecture.md` 两处同步。质量门 2027-01-02：`cargo fmt`、`cargo clippy
+--all-targets -- -D warnings` 零警告，`cargo test` 1998 passed / 0 failed / 2 ignored。
+
+## 复测结果（2027-01-02，LSP off）
+
+| 场景 | silens 改前 | silens 改后 | 变化 | 改后最低者 |
+|---|---:|---:|---:|---|
+| idle | 446.1 | 445.4 | -0.7 | winc 10.8 |
+| open_1mb | 456.4 | 456.6 | +0.2 | lite 24.2 |
+| open_10mb | 483.2 | 481.1 | -2.1 | winc/lite 38.1 |
+| open_100mb | 729.6 | 467.2 | **-262.4** | winc 26.8 |
+| code_8mb_rs | 477.2 | 479.0 | +1.8 | winc 35.9 |
+| json_4mb_json | 488.4 | 490.5 | +2.1 | winc 31.0 |
+| longline_4mb_txt | 469.5 | 473.3 | +3.8 | winc 31.3 |
+| markdown_2mb_md | 638.2 | 461.4 | **-176.8** | lite 29.5 |
+| table_2mb_csv | 483.7 | 481.3 | -2.4 | lite 25.8 |
+
+改后 Working Set：open_100mb 583.5（改前 842.6，-259.1），markdown_2mb_md 488.5
+（改前 636.9，-148.4），idle 471.8（基本不变）。首窗可见时间保持 189–332 ms 区间
+（改前同场景 246–331 ms，噪声内）。改后 silens 在各场景的名次：
+
+- open_100mb：467.2，低于 ochrepad 475.6 与 idetea 526.0，仍高于 lite 179.4 与 winc 26.8。
+- markdown_2mb_md：461.4，仍高于 ochrepad 398.0、idetea 71.0、winc 31.8、lite 29.5。
+- idle 与 1–32 MiB 文件场景：与改前持平，仍是五家中最高的基线（445 对 ochrepad 356.6、
+  idetea 159.6、lite 22.4、winc 10.8）。
+
+结论：两处随文件大小自伤的整篇载入/整页排版已经消除（100 MB 与 2 MB 场景各降约 54% 与
+48%），文件级内存现在基本“基线 + 小常数”；但基线本身仍是最高的一家，所以“任何场景都不
+高于任何对手”尚未达到。
+
+## 仍存差距与后续选项
+
+1. **基线 445 MiB 来自渲染栈**：D3D12 后端比软件路径（110 MiB）多约 335 MiB，比 GL 路径
+   （约 124–130 MiB）多约 315 MiB。把它降下来只有改默认后端或提供“省内存”预设两条路；
+   现有记录选择 GPU 默认是为了绘制与拖动性能（软件路径有整屏重绘成本，GPU 的 GL 路径曾
+   在实时拖动时阻塞）。这是产品取舍，需要单独立项决定与真实验收，本次未改默认值。
+2. **字体与字形缓存约 53.5 MiB**：可做按需加载/上限淘汰，但收益上限有限（相对 445 的约
+   12%），且可能影响首屏与滚动平滑，本次未动。
+3. **1–32 MiB 文件**仍整篇进 rope（10 MB 文本 +35 MiB），这是原有编辑模型的基本盘；要
+   追平 lite/winc 需要改存储层（分块/按行缓存/磁盘驻留 + 编辑面按需载入），成本高。
+4. **LSP 场景**：silens 整树 874.9 MiB 里主进程 447、rust-analyzer 约 430 及两个
+   proc-macro-srv 14.5×2，与 lite（453 主 23 + 子约 430）、winc（437：主 11 + 子约 426）、
+   ochrepad（777：主 370 + 子约 407）同属“语言服务主导”的一档；idetea 249.9 是因为其
+   rust-analyzer 只占 24 MiB（未索引 workspace），不能据此认为它的 LSP 整树更省。要公平
+   比较需先确认各家的 LSP 是否真的完成了索引（检查初始化/工作区根/是否被自动启动）。
+
+## 复现
+
+```powershell
+# 采样（仓库外工具，std-only Rust，未入库；可用 rustc --edition 2024 -O mem_monitor.rs 重建）
+.dsh-tools\mem_monitor\mem_monitor.exe --editors silens --scenarios idle,open_1mb,open_10mb,open_100mb,code_8mb_rs,json_4mb_json,longline_4mb_txt,markdown_2mb_md,table_2mb_csv --lsp off --reps 3 --out after.tsv --log after_runs.tsv
+# 汇总
+.dsh-tools\mem_monitor\summarize.exe after.tsv after_summary.md
+```
+
+相关：[架构说明](architecture.md)、[性能基线](bench-baseline.md)。
