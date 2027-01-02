@@ -4,6 +4,7 @@
 /// system ones. Segoe UI first (Latin), Microsoft YaHei as the CJK fallback —
 /// the same pair Windows Notepad uses.
 pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
+    crate::software_shell::mem_facts::report("fonts_begin", &[]);
     let mut fonts = egui::FontDefinitions::default();
 
     if let Some(bytes) = read_face("seguisym.ttf") {
@@ -194,6 +195,7 @@ pub(crate) fn install_fonts(ctx: &egui::Context, custom: Option<&str>) {
         fonts.families.insert(egui::FontFamily::Name(name.into()), chain);
     }
 
+    crate::software_shell::mem_facts::fonts(&fonts);
     ctx.set_fonts(fonts);
 }
 

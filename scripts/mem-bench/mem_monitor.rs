@@ -325,6 +325,7 @@ struct Bench {
     silens_exe: PathBuf,
     rust_analyzer: PathBuf,
     silens_renderer: Option<String>,
+    silens_facts: bool,
 }
 
 impl Bench {
@@ -432,6 +433,10 @@ fn prep_command(
     let root_str = bench.fixture_root.to_string_lossy().to_string();
     match editor {
         "silens" => {
+            // Optional stage-level memory facts next to this run's profile.
+            if bench.silens_facts {
+                cmd.env("SILENS_MEM_FACTS", pdir.join("mem-facts.log"));
+            }
             if lsp == "on" {
                 let dir = roam.join("silens");
                 fs::create_dir_all(&dir).map_err(|e| format!("silens profile: {e}"))?;
@@ -739,6 +744,7 @@ fn main() {
     let mut silens_opt: Option<PathBuf> = None;
     let mut rust_analyzer_opt: Option<PathBuf> = None;
     let mut silens_renderer: Option<String> = None;
+    let mut silens_facts = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -765,9 +771,10 @@ fn main() {
                 }
                 silens_renderer = Some(value);
             }
+            "--silens-facts" => silens_facts = true,
             "--help" | "-h" => {
                 println!(
-                    "usage: mem_monitor [--editors a,b] [--scenarios s1,s2] [--lsp off|on|both] [--reps N] [--out raw.tsv] [--log runs.tsv] [--apps-src DIR] [--data DIR] [--silens EXE] [--silens-renderer auto|wgpu|glow|software] [--rust-analyzer EXE]"
+                    "usage: mem_monitor [--editors a,b] [--scenarios s1,s2] [--lsp off|on|both] [--reps N] [--out raw.tsv] [--log runs.tsv] [--apps-src DIR] [--data DIR] [--silens EXE] [--silens-renderer auto|wgpu|glow|software] [--silens-facts] [--rust-analyzer EXE]"
                 );
                 return;
             }
@@ -802,6 +809,7 @@ fn main() {
         silens_exe,
         rust_analyzer,
         silens_renderer,
+        silens_facts,
     };
     if let Err(e) = bench.setup() {
         eprintln!("setup failed: {e}");

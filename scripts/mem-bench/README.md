@@ -55,6 +55,9 @@ $tool  = "..\..\target\mem-bench"
   `open_1mb`、`open_10mb`、`open_100mb`、`code_8mb_rs`、`json_4mb_json`、
   `longline_4mb_txt`、`markdown_2mb_md`、`table_2mb_csv`、`lsp_rust`），每轮按轮换顺序启动。
 - 只测 silens 可用 `--editors silens --lsp off --scenarios idle,open_100mb,...`。
+- 加 `--silens-facts` 时，silens 每次运行会通过 `SILENS_MEM_FACTS` 把阶段内存日志写到对应
+  profile 目录下的 `mem-facts.log`（`profiles\<editor>-<scenario>-<lsp>-r<N>>\mem-facts.log`），
+  包含字体、首帧、映射索引等阶段；不加则不写日志，正式对比数字与基线同口径。其他编辑器不受影响。
 - 指定 silens 的渲染后端：`--silens-renderer software`（或 `auto` / `wgpu` / `glow`），等价于
   只给 silens 进程设置 `SILENS_RENDERER`；用于对比默认 GPU 与 CPU 路径的内存（见
   `docs/memory.md`“低内存选项”）。不传则沿用被测程序自己的设置/自动选择。

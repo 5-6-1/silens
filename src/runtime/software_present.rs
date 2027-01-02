@@ -23,6 +23,12 @@ pub(crate) fn blit(surface: &mut Surface, pixels: &[[u8; 4]]) {
     for (dst, src) in buffer.iter_mut().zip(pixels.iter()) {
         *dst = (u32::from(src[2]) << 16) | (u32::from(src[1]) << 8) | u32::from(src[0]);
     }
+    if crate::software_shell::mem_facts::enabled() {
+        crate::software_shell::mem_facts::report(
+            "surface",
+            &[("buffer_bytes", buffer.len() as u64 * 4)],
+        );
+    }
     if let Err(error) = buffer.present()
         && std::env::var_os("SILENS_TIMING").is_some()
     {

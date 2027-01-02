@@ -20,11 +20,14 @@ use winit::event::{ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
+#[path = "mem_facts.rs"]
+pub(crate) mod mem_facts;
 #[path = "software_window.rs"]
 mod software_window;
 
 /// Open the window in CPU mode. Blocks until the window closes.
 pub(crate) fn run(app: crate::App) -> Result<(), String> {
+    crate::software_shell::mem_facts::report("enter", &[]);
     let event_loop = EventLoop::new().map_err(|error| format!("{error}"))?;
     let mut shell = Shell::new(app);
     event_loop.run_app(&mut shell).map_err(|error| format!("{error}"))
@@ -48,10 +51,13 @@ struct Shell {
 
 impl Shell {
     fn new(app: crate::App) -> Self {
+        crate::software_shell::mem_facts::report("shell_enter", &[]);
         let ctx = egui::Context::default();
         crate::theme::apply(&ctx);
+        crate::software_shell::mem_facts::report("shell_ctx", &[]);
         crate::app::fonts::install_fonts(&ctx, crate::app::fonts::chosen_face().as_deref());
         egui_extras::install_image_loaders(&ctx);
+        crate::software_shell::mem_facts::report("shell_new", &[]);
         Self {
             app,
             ctx,
@@ -98,6 +104,7 @@ impl Shell {
                 let _ = surface.resize(w, h);
             }
             self.app.refresh_instance();
+            crate::software_shell::mem_facts::report("after_pixels", &[]);
         }
 
         let input = state.take_egui_input(&window);
@@ -106,6 +113,7 @@ impl Shell {
         // The same frame clock eframe's loop runs, so `SILENS_FRAMES` measures this shell too.
         self.app.frames.begin();
         let mut out = ctx.run_ui(input, |ui| self.app.frame_body(ui));
+        crate::software_shell::mem_facts::report("after_run", &[]);
         self.app.frame_ms = started.elapsed().as_secs_f32() * 1000.0;
         self.app.frames.end();
         let native_normal = crate::app::view::window_size::ordinary(&window);
@@ -151,6 +159,7 @@ impl Shell {
         };
 
         let primitives = ctx.tessellate(out.shapes, out.pixels_per_point);
+        crate::software_shell::mem_facts::report("after_tessellate", &[]);
         if std::env::var_os("SILENS_SHAPES").is_some() {
             // A reader saw small hollow boxes that nobody could name. With this on, every mesh
             // shaped like one is written down with its place, so the next sighting has an owner.
@@ -173,15 +182,24 @@ impl Shell {
                 }
             }
         }
+        crate::software_shell::mem_facts::shell_frame(
+            &primitives,
+            self.pixels.len(),
+            width,
+            height,
+        );
         let mut target = BufferMutRef::new(&mut self.pixels, width as usize, height as usize);
         self.paint.render(&mut target, &primitives, &out.textures_delta, out.pixels_per_point);
+        crate::software_shell::mem_facts::shell_textures(&out.textures_delta);
         // The backend has now uploaded every texture it was handed, so the delta must be emptied:
         // epaint asserts on a non-empty one when it drops (a debug build panics outright), and the
         // next frame would otherwise re-upload textures that are already there.
         out.textures_delta.clear();
+        crate::software_shell::mem_facts::report("after_clear", &[]);
 
         if let Some(surface) = self.surface.as_mut() {
             crate::software_present::blit(surface, &self.pixels);
+            crate::software_shell::mem_facts::report("after_blit", &[]);
         }
         // The first blit is the moment there is something to show; until then the window stayed
         // hidden (see `resumed`).
@@ -223,6 +241,7 @@ impl ApplicationHandler for Shell {
         // Remember the window BEFORE asking for the first paint: the redraw event can arrive
         // inside this same iteration, and a paint that finds no window paints nothing and asks
         // for nothing — a hidden window that never appears.
+        crate::software_shell::mem_facts::window_ready(&window);
         self.window = Some(window);
         if let Some(window) = self.window.as_ref() {
             window.request_redraw();
