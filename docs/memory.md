@@ -35,10 +35,11 @@
 | table_2mb_csv | 483.7 | 199.8 | 25.8 | 28.6 | 372.5 | lite 25.8 |
 
 对应 Working Set（silens）：idle 472.4、open_10mb 510.2、open_100mb 842.6、
-markdown_2mb_md 636.9；LSP on 整棵树 Private：silens 874.9（主进程 447 + rust-analyzer 约
-427 + 两个 proc-macro-srv 14.5×2 + rustup/conhost），idetea 249.9、lite 453、winc 437、
-ochrepad 777。idetea 的 rust-analyzer 只占 24 MiB，与其他四家约 430 MiB 不同，说明它在该
-场景没有把 workspace 索引起来，LSP 整树对比对它不公平，详见“仍存差距”。
+markdown_2mb_md 636.9；LSP on 整棵树 Private（旧口径）：silens 874.9（主进程 447 +
+rust-analyzer 约 427 + 两个 proc-macro-srv 14.5×2 + rustup/conhost），idetea 249.9、lite 453、
+winc 437、ochrepad 777。其中 idetea 的 249.9 后来查出是采样器把它从空目录启动、
+rust-analyzer 只占 24 MiB 而没有索引 workspace 得到的低估，已修正采样器并对五家公平复测，
+见“LSP 整树公平复测”。
 
 ## 对手的做法（源码阅读，2027-01-02）
 
@@ -133,9 +134,34 @@ software 下 Working Set：idle 125.6、open_100mb 247.7、其余 146–171；�
 （性能与交互手感未在本次内存采样里量化），默认是否改为 software 属于产品取舍；本次只把选项
 测实、未改默认值。
 
+### LSP 整树公平复测（2027-01-02，`lsp_rust`，`--lsp on`，3 轮中位）
+
+修正采样器后（idetea 的 `lsp = on` 运行把工作目录设为 `fixtures\rustapp`，见
+`scripts/mem-bench/README.md`）重测全部五家，失败 0：
+
+| 指标 | silens | idetea | lite | winc | ochrepad |
+|---|---:|---:|---:|---:|---:|
+| 主进程 Private（MiB） | 447.0 | 238.1 | 22.8 | 11.4 | 370.8 |
+| 整树 Private（MiB） | 871.0 | 642.8 | 453.2 | 441.6 | 773.8 |
+| 整树 Working Set（MiB） | 951.1 | 701.7 | 527.1 | 519.2 | 834.3 |
+| 首窗可见时间（ms） | 212 | 280 | 266 | 129 | 120 |
+
+rust-analyzer 主进程 Private（rep1/2/3，MiB）：silens 427.8/430.6/427.6，idetea
+402.1/402.9/402.8，lite 430.9/429.8/428.2，winc 431.6/431.8/432.9，ochrepad
+404.3/404.4/402.0。原因：idetea 的 `crates/tea-app/src/lsp.rs` 把进程工作目录
+（`launch.root`，默认 `current_dir`）作为 rust-analyzer 的初始化根；旧采样从空目录启动它，
+RA 只起了一个未索引的 24 MiB 进程。修正后五家 RA 都实际索引了 fixture crate，且各自还拉起
+若干子进程（idetea 有 `git.exe`/`rustc.exe`，winc/ochrepad 有 `cargo.exe`），说明各自触发的
+索引工作量略有不同，但已没有“未索引”的量级差异。
+
+公平口径下：整树 silens 871.0 最高（主 447 + RA 约 428 + 两个 proc-macro-srv 14.4×2 +
+rustup 10.6 + conhost 7.6），是唯一超过 800 的一家；其余为 idetea 642.8、lite 453.2、
+winc 441.6、ochrepad 773.8。silens 与 lite/winc 的整树差约 418–429 MiB，几乎全部来自主进程
+基线（447 对 11–23）；RA 本身（约 428）与 lite/winc（约 430–432）相当。
+
 结论：两处随文件大小自伤的整篇载入/整页排版已经消除（100 MB 与 2 MB 场景各降约 54% 与
-48%），文件级内存现在基本“基线 + 小常数”；但基线本身仍是最高的一家，所以“任何场景都不
-高于任何对手”尚未达到。
+48%），文件级内存现在基本“基线 + 小常数”；LSP 整树在公平口径下也主要是主进程基线的差。
+但基线本身仍是最高的一家，所以“任何场景都不高于任何对手”尚未达到。
 
 ## 仍存差距与后续选项
 
@@ -148,11 +174,10 @@ software 下 Working Set：idle 125.6、open_100mb 247.7、其余 146–171；�
    12%），且可能影响首屏与滚动平滑，本次未动。
 3. **1–32 MiB 文件**仍整篇进 rope（10 MB 文本 +35 MiB），这是原有编辑模型的基本盘；要
    追平 lite/winc 需要改存储层（分块/按行缓存/磁盘驻留 + 编辑面按需载入），成本高。
-4. **LSP 场景**：silens 整树 874.9 MiB 里主进程 447、rust-analyzer 约 430 及两个
-   proc-macro-srv 14.5×2，与 lite（453 主 23 + 子约 430）、winc（437：主 11 + 子约 426）、
-   ochrepad（777：主 370 + 子约 407）同属“语言服务主导”的一档；idetea 249.9 是因为其
-   rust-analyzer 只占 24 MiB（未索引 workspace），不能据此认为它的 LSP 整树更省。要公平
-   比较需先确认各家的 LSP 是否真的完成了索引（检查初始化/工作区根/是否被自动启动）。
+4. **LSP 场景（公平复测后）**：五家 RA 现在都索引了 fixture，整树 Private silens 871.0 最高，
+   winc 441.6 最低，lite 453.2、idetea 642.8、ochrepad 773.8 居中。silens 与 lite/winc 的
+   整树差（约 418–429 MiB）几乎全部来自主进程基线；RA 本身 silens 约 428，与 lite/winc 的
+   430–432 相当。要降整树同样指向主进程的渲染栈与字体基线，而不是 LSP 子进程管理。
 
 ## 复现
 
