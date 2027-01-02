@@ -149,3 +149,5 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 - 性能目标不变：移除 wgpu/glow 等驱动栈与 egui/eframe 基座，按需字体与按需加载结合，把
   idle 从 110.2 MiB（software）向 tens-of-MB 推进；以完整界面实测为准，不拿精简 demo 的
   数字做承诺。
+
+- CPUI 输入桥：src/configure/input/cpui_bridge.rs 实现 CpuiInputCapture::capture(&cpui::Input) -> InputSnapshot（跨帧维护指针位移、按压原点、双击/三击与次键释放）和 orward_copied_text；覆盖快捷键/文本/剪贴板/滚轮/IME/指针共 12 个单测，clippy --features cpui --all-targets -- -D warnings 通过。
