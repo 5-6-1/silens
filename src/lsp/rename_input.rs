@@ -4,9 +4,9 @@ use super::{LspSession, RenameSession};
 use super::{cancel, cancel_waiting, confirm, quiet_complete};
 use crate::App;
 use crate::app::doc::multi;
+use crate::app::shell_port::ShellPort;
 use crate::configure::input::{InputEvent, Key};
 use crate::configure::input_facts::InputFacts;
-use egui::Context;
 
 /// Put the caret and selection back where the reader left them before the live rename.
 pub(super) fn restore(app: &mut App, active: usize, session: &RenameSession) {
@@ -21,7 +21,7 @@ pub(super) fn restore(app: &mut App, active: usize, session: &RenameSession) {
 
 /// Keys while a rename is live. Returns true when this layer owns the keyboard this frame.
 pub(crate) fn handle_keys(
-    app: &mut App, lsp: &mut LspSession, ctx: &Context, input: &InputFacts<'_>,
+    app: &mut App, lsp: &mut LspSession, shell: &dyn ShellPort, input: &InputFacts<'_>,
 ) -> bool {
     if lsp.rename.is_none() {
         return false;
@@ -46,17 +46,17 @@ pub(crate) fn handle_keys(
         return true;
     }
     if input.pointer_pressed() {
-        cancel(app, lsp, ctx);
+        cancel(app, lsp, shell);
         return false;
     }
     let Actions { ops, cancel: escape, confirm: enter } = actions(&input.events());
     input.swallow_rename();
     if escape {
-        cancel(app, lsp, ctx);
+        cancel(app, lsp, shell);
         return true;
     }
     if enter {
-        confirm(app, lsp, ctx);
+        confirm(app, lsp, shell);
         return true;
     }
     if ops.is_empty() {
@@ -104,7 +104,7 @@ pub(crate) fn handle_keys(
     }
     if edited {
         app.note_edit_changed(active);
-        ctx.request_repaint();
+        shell.request_repaint();
     }
     true
 }

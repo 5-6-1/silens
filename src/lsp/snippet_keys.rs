@@ -4,9 +4,9 @@ use super::LspSession;
 use super::rename::quiet_complete;
 use super::snippet::finish;
 use crate::App;
+use crate::app::shell_port::ShellPort;
 use crate::configure::input::{InputEvent, Key};
 use crate::configure::input_facts::InputFacts;
-use egui::Context;
 
 enum Op {
     Insert(String),
@@ -17,7 +17,7 @@ enum Op {
 
 /// Keep a placeholder selected until typing replaces it; pass ordinary commands on after ending.
 pub(crate) fn handle_keys(
-    app: &mut App, lsp: &mut LspSession, ctx: &Context, input: &InputFacts<'_>,
+    app: &mut App, lsp: &mut LspSession, shell: &dyn ShellPort, input: &InputFacts<'_>,
 ) -> bool {
     let active = app.active;
     let path = app.file_path_of(active);
@@ -154,7 +154,7 @@ pub(crate) fn handle_keys(
     }
     if edited {
         app.note_edit_changed(active);
-        ctx.request_repaint();
+        shell.request_repaint();
     }
     true
 }

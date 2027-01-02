@@ -27,4 +27,12 @@ impl ShellPort for egui::Context {
     fn close_window(&self) {
         self.send_viewport_cmd(egui::ViewportCommand::Close);
     }
+
+    fn request_repaint(&self) {
+        egui::Context::request_repaint(self);
+    }
+
+    fn request_repaint_after(&self, after: std::time::Duration) {
+        egui::Context::request_repaint_after(self, after);
+    }
 }

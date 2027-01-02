@@ -95,9 +95,15 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   `finish_pending`、`answer_pending` 改收 `&dyn ShellPort`，不再直接写 egui 类型；
   `src/app/ui/egui_shell.rs` 是 egui 的唯一实现，现有调用点与 2004 个测试（另 2 个忽略）
   行为不变，`fmt`/`clippy --all-targets -- -D warnings` 通过。
-- 下一步：继续把其余窗口副作用（备份落盘、大文件加载启动、快捷键注入入口、LSP 提示）
-  收进 `ShellPort` 或后继端口，随后按真实帧顺序抽取 CPUI 可直接消费的输入/命令边界，
-  再逐配置提供 `cpui_render` 实现。
+- 端口补上帧调度：`ShellPort::request_repaint`/`request_repaint_after`，备份定时
+  （`backup_dirty`）、大文件加载的让路与延迟读取（`start_a_pending_load` 改为显式接收
+  本帧 `&InputFacts`）、LSP 重命名与片段输入（`ensure_live`/`handle_keys`/`cancel`/
+  `confirm`）不再接触 `egui::Context`；`poll_pointer` 去掉未用参数。其余 2004 个测试与
+  `clippy --all-targets -- -D warnings` 通过，大文件加载单测在默认上下文中显式捕获输入事实。
+- 下一步：`InputFacts` 的快照采集与认领回写仍绑定 `egui::Context`，大文件加载调用处还需
+  显式捕获事实。先把输入事实拆成中性快照 + 认领后端（egui 后端保留原语义，CPUI 后端只
+  操作中性队列），再按真实帧顺序抽取 CPUI 可直接消费的命令边界，并逐配置提供
+  `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

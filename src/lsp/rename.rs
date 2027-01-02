@@ -11,8 +11,8 @@ use super::{LspHost, LspSession, edit, query, workspace_edit};
 use crate::App;
 use crate::app::doc::multi;
 use crate::app::edit::range::Range;
+use crate::app::shell_port::ShellPort;
 use crate::i18n::t;
-use egui::Context;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -120,7 +120,7 @@ pub(super) fn quiet_complete(app: &mut App, active: usize) {
 }
 
 /// Turn the answered probe into live cursors, once the answer has arrived.
-pub(crate) fn ensure_live(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+pub(crate) fn ensure_live(app: &mut App, lsp: &mut LspSession, shell: &dyn ShellPort) {
     let Some(rename) = lsp.rename.as_ref() else { return };
     if rename.live {
         return;
@@ -180,7 +180,7 @@ pub(crate) fn ensure_live(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
         session.live = true;
     }
     app.lsp.say(t("lsp-rename-live-hint"), false);
-    ctx.request_repaint();
+    shell.request_repaint();
 }
 
 /// The server answered our probe: remember the occurrences or report why there are none.
@@ -254,7 +254,7 @@ fn cancel_waiting(app: &mut App, lsp: &mut LspSession) {
     }
 }
 
-fn cancel(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+fn cancel(app: &mut App, lsp: &mut LspSession, shell: &dyn ShellPort) {
     let Some(session) = lsp.rename.take() else { return };
     let active = app.active;
     let changed = session.changed;
@@ -273,18 +273,18 @@ fn cancel(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
         app.note_edit_changed(active);
     }
     quiet_complete(app, active);
-    ctx.request_repaint();
+    shell.request_repaint();
 }
 
-fn confirm(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
+fn confirm(app: &mut App, lsp: &mut LspSession, shell: &dyn ShellPort) {
     let Some(session) = lsp.rename.as_ref() else { return };
     if session.typed.is_empty() {
         if session.changed {
             app.lsp.say(t("lsp-notice-new-name-first"), true);
-            ctx.request_repaint();
+            shell.request_repaint();
         } else {
             // Enter without typing keeps the original name.
-            cancel(app, lsp, ctx);
+            cancel(app, lsp, shell);
         }
         return;
     }
@@ -304,7 +304,7 @@ fn confirm(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
     let plan = match plan {
         Ok(plan) => plan,
         Err(error) => {
-            cancel(app, lsp, ctx);
+            cancel(app, lsp, shell);
             app.lsp.say(error, true);
             return;
         }
@@ -338,5 +338,5 @@ fn confirm(app: &mut App, lsp: &mut LspSession, ctx: &Context) {
             app.lsp.say(error, true);
         }
     }
-    ctx.request_repaint();
+    shell.request_repaint();
 }

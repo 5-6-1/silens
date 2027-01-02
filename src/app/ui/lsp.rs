@@ -17,13 +17,11 @@ mod resolve;
 pub(crate) use keys::{PopupOutcome, popup_action, shortcuts_allowed};
 
 /// Publish right-click availability and follow the Ctrl-click the shell took from last frame.
-pub(crate) fn poll_pointer(app: &mut App, ctx: &egui::Context, click: Option<usize>) {
-    let _ = app.with_lsp_session(|app, lsp| poll_pointer_in(app, lsp, ctx, click));
+pub(crate) fn poll_pointer(app: &mut App, click: Option<usize>) {
+    let _ = app.with_lsp_session(|app, lsp| poll_pointer_in(app, lsp, click));
 }
 
-fn poll_pointer_in(
-    app: &mut App, lsp: &mut LspSession, _ctx: &egui::Context, click: Option<usize>,
-) {
+fn poll_pointer_in(app: &mut App, lsp: &mut LspSession, click: Option<usize>) {
     if let Some(index) = click
         && lsp.rename.is_none()
     {
@@ -68,18 +66,21 @@ fn invoke_context_in(app: &mut App, lsp: &mut LspSession, action: crate::Action)
     }
 }
 
-pub(crate) fn handle_keys(app: &mut App, ctx: &egui::Context, input: &InputFacts<'_>) {
-    let _ = app.with_lsp_session(|app, lsp| handle_keys_in(app, lsp, ctx, input));
+pub(crate) fn handle_keys(
+    app: &mut App, shell: &dyn crate::app::shell_port::ShellPort, input: &InputFacts<'_>,
+) {
+    let _ = app.with_lsp_session(|app, lsp| handle_keys_in(app, lsp, shell, input));
 }
 
 fn handle_keys_in(
-    app: &mut App, lsp: &mut LspSession, ctx: &egui::Context, input: &InputFacts<'_>,
+    app: &mut App, lsp: &mut LspSession, shell: &dyn crate::app::shell_port::ShellPort,
+    input: &InputFacts<'_>,
 ) {
-    crate::lsp::rename::ensure_live(app, lsp, ctx);
-    if crate::lsp::rename::handle_keys(app, lsp, ctx, input) {
+    crate::lsp::rename::ensure_live(app, lsp, shell);
+    if crate::lsp::rename::handle_keys(app, lsp, shell, input) {
         return;
     }
-    if crate::lsp::snippet_keys::handle_keys(app, lsp, ctx, input) {
+    if crate::lsp::snippet_keys::handle_keys(app, lsp, shell, input) {
         return;
     }
     if app.lsp.panel_open && input.pressed(egui::Key::Escape) {

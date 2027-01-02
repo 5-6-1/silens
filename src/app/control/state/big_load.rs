@@ -4,7 +4,9 @@
 //! text, so this module reads it on a worker, reports progress, and hands the text back. The tab
 //! stays read-only until then — the switch happens when there is something to switch to.
 
+use crate::app::shell_port::ShellPort;
 use crate::configure::input::InputEvent;
+use crate::configure::input_facts::InputFacts;
 use crate::{CONFIGURES, Data, ForcedReadOnly, Mode};
 
 /// One load in flight, for one tab.
@@ -39,7 +41,7 @@ impl crate::App {
     ///
     /// One at a time on purpose: opening three big files should fill them in turn, not make three
     /// workers fight for the disk while the reader is trying to scroll one of them.
-    pub(crate) fn start_a_pending_load(&mut self, ctx: &egui::Context) {
+    pub(crate) fn start_a_pending_load(&mut self, shell: &dyn ShellPort, input: &InputFacts<'_>) {
         // Nothing but the tab in front gets to hold the disk. A read of a file nobody is looking at
         // must not keep the reader waiting for the one they are: drop it, and let that tab ask
         // again the next time it is looked at (every switch asks).
@@ -47,12 +49,12 @@ impl crate::App {
             self.state.get(self.active).is_some_and(|state| state.view.pending_load.is_some());
         if self.abandons_the_background_load(front_asks) {
             self.loads.clear();
-            ctx.request_repaint();
+            shell.request_repaint();
         }
         if !self.loads.is_empty() {
             return;
         }
-        self.start_the_oldest_ask(ctx);
+        self.start_the_oldest_ask(shell, input);
     }
 
     /// Whether a read that is running has to give way to the tab in front.
@@ -92,10 +94,10 @@ impl crate::App {
     }
 
     /// Start at most one pending read, the tab in front first and the rest oldest ask first.
-    fn start_the_oldest_ask(&mut self, ctx: &egui::Context) {
+    fn start_the_oldest_ask(&mut self, shell: &dyn ShellPort, input: &InputFacts<'_>) {
         // A key, not any event: the window being focused is an event too, and treating that as
         // "the reader is editing" made every huge file load itself the moment it opened.
-        let typed = crate::configure::input_facts::InputFacts::capture(ctx).any_event(|event| {
+        let typed = input.any_event(|event| {
             matches!(event, InputEvent::Key { pressed: true, .. } | InputEvent::Text(_))
         });
         let now = std::time::Instant::now();
@@ -111,7 +113,7 @@ impl crate::App {
             .copied()
         else {
             if !asked.is_empty() {
-                ctx.request_repaint_after(SETTLE);
+                shell.request_repaint_after(SETTLE);
             }
             return;
         };

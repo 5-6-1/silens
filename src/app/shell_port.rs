@@ -5,6 +5,7 @@
 //! the command layer naming it.
 
 use crate::configure::input::{Key, Modifiers};
+use std::time::Duration;
 
 /// Frontend operations an application command may ask for.
 pub(crate) trait ShellPort {
@@ -16,4 +17,10 @@ pub(crate) trait ShellPort {
 
     /// Ask the windowing layer to close the window.
     fn close_window(&self);
+
+    /// Ask for another frame as soon as possible.
+    fn request_repaint(&self);
+
+    /// Ask for another frame after `after`, so timers and progress keep moving without input.
+    fn request_repaint_after(&self, after: Duration);
 }

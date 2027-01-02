@@ -15,6 +15,15 @@ fn two_tabs() -> crate::App {
     app
 }
 
+fn start_pending_load(app: &mut crate::App) {
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |_| {
+        let input = crate::configure::input_facts::InputFacts::capture(&ctx);
+        app.start_a_pending_load(&ctx, &input);
+    });
+    output.textures_delta.clear();
+}
+
 /// Two big files opened one after the other: the second must not cancel the first's ask.
 #[test]
 fn one_tabs_ask_does_not_cancel_anothers() {
@@ -22,7 +31,7 @@ fn one_tabs_ask_does_not_cancel_anothers() {
     ask(&mut app, 0, 1);
     ask(&mut app, 1, 1);
     app.active = 0;
-    app.start_a_pending_load(&egui::Context::default());
+    start_pending_load(&mut app);
     assert!(app.state[0].view.pending_load.is_none(), "the oldest ask was taken up");
     assert!(
         app.state[1].view.pending_load.is_some(),
@@ -37,7 +46,7 @@ fn the_tab_in_front_is_read_before_older_ones() {
     ask(&mut app, 0, 5);
     ask(&mut app, 1, 1);
     app.active = 1;
-    app.start_a_pending_load(&egui::Context::default());
+    start_pending_load(&mut app);
     assert!(app.state[1].view.pending_load.is_none(), "the visible tab went first");
     assert!(app.state[0].view.pending_load.is_some(), "the older tab waits its turn");
 }

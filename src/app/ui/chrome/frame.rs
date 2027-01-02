@@ -313,7 +313,8 @@ impl App {
             // The arc has to turn, and a progress bar has to creep, without the pointer moving.
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
-        self.start_a_pending_load(&ctx);
+        let facts = crate::configure::input_facts::InputFacts::capture(&ctx);
+        self.start_a_pending_load(&ctx, &facts);
         self.status_strip(&ctx, status);
         self.hints_strip(&ctx, prompt);
 
