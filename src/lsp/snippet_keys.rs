@@ -4,8 +4,9 @@ use super::LspSession;
 use super::rename::quiet_complete;
 use super::snippet::finish;
 use crate::App;
+use crate::configure::input::{InputEvent, Key};
 use crate::configure::input_facts::InputFacts;
-use egui::{Context, Event, ImeEvent, Key};
+use egui::Context;
 
 enum Op {
     Insert(String),
@@ -45,22 +46,24 @@ pub(crate) fn handle_keys(
     let mut pass_through = false;
     for event in input.events().iter() {
         match event {
-            Event::Text(text) => {
+            InputEvent::Text(text) => {
                 let clean = sanitize(text);
                 if !clean.is_empty() {
                     ops.push(Op::Insert(clean));
                 }
             }
-            Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
+            InputEvent::Paste(text) | InputEvent::ImeCommit(text) => {
                 let clean = sanitize(text);
                 if !clean.is_empty() {
                     ops.push(Op::Insert(clean));
                 }
             }
-            Event::Key { pressed: true, modifiers, .. } if modifiers.command || modifiers.alt => {
+            InputEvent::Key { pressed: true, modifiers, .. }
+                if modifiers.command || modifiers.alt =>
+            {
                 pass_through = true;
             }
-            Event::Key { key, pressed: true, modifiers, .. } => match key {
+            InputEvent::Key { key, pressed: true, modifiers } => match key {
                 Key::Escape => escape = true,
                 Key::Tab => ops.push(Op::Tab { backward: modifiers.shift }),
                 Key::Backspace => ops.push(Op::Backspace),
@@ -113,7 +116,7 @@ pub(crate) fn handle_keys(
                 | Key::F35 => pass_through = true,
                 _ => {}
             },
-            Event::Cut | Event::Copy => pass_through = true,
+            InputEvent::Cut | InputEvent::Copy => pass_through = true,
             _ => {}
         }
     }

@@ -4,8 +4,10 @@
 //! between these types and a toolkit's own event model.
 
 mod egui_bridge;
+mod event;
 mod key;
 mod modifiers;
 
+pub(crate) use event::{InputEvent, MouseWheelUnit, PointerButton};
 pub(crate) use key::Key;
 pub(crate) use modifiers::Modifiers;

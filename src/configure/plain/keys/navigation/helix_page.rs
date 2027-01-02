@@ -27,13 +27,17 @@ fn target(doc: &Doc, rows: usize, down: bool) -> usize {
 pub(crate) fn keys(input: &InputFacts<'_>, doc: &mut Doc, page: usize) -> bool {
     let events = input.events();
     let chord = events.iter().find_map(|event| match event {
-        egui::Event::Key { key, pressed: true, modifiers, .. } if modifiers.ctrl => match key {
-            egui::Key::B => Some((false, false)),
-            egui::Key::F => Some((false, true)),
-            egui::Key::U => Some((true, false)),
-            egui::Key::D => Some((true, true)),
-            _ => None,
-        },
+        crate::configure::input::InputEvent::Key { key, pressed: true, modifiers }
+            if modifiers.ctrl =>
+        {
+            match key {
+                crate::configure::input::Key::B => Some((false, false)),
+                crate::configure::input::Key::F => Some((false, true)),
+                crate::configure::input::Key::U => Some((true, false)),
+                crate::configure::input::Key::D => Some((true, true)),
+                _ => None,
+            }
+        }
         _ => None,
     });
     let Some((half, down)) = chord else {

@@ -70,17 +70,20 @@ pub(crate) fn read_events(
             // character path typed a `.` on top of the repeat — which is why `Alt-.` looked
             // exactly like `.`. Ctrl chords are rewritten by the platform before they get here,
             // so only Alt has to be filtered.
-            egui::Event::Text(text) if !inserting && !input.modifiers().alt => {
+            crate::configure::input::InputEvent::Text(text)
+                if !inserting && !input.modifiers().alt =>
+            {
                 chars.extend(text.chars());
             }
             // Escape is read while inserting too: it is the one key that leaves insert mode,
             // and gating it on `!inserting` is why Escape used to do nothing there.
-            egui::Event::Key { key, pressed: true, modifiers, .. } => match key {
-                egui::Key::Escape if !modifiers.command => escape = true,
+            crate::configure::input::InputEvent::Key { key, pressed: true, modifiers } => match key
+            {
+                crate::configure::input::Key::Escape if !modifiers.command => escape = true,
                 // The prompt takes these two; a command never starts with them, so reading
                 // them here cannot steal a key from the translator.
-                egui::Key::Enter if !inserting => enter = true,
-                egui::Key::Backspace if !inserting => backspace = true,
+                crate::configure::input::Key::Enter if !inserting => enter = true,
+                crate::configure::input::Key::Backspace if !inserting => backspace = true,
                 _ => {}
             },
             _ => {}

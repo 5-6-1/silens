@@ -46,8 +46,8 @@ pub(crate) fn run(
     // completion, not the clipboard, so the event is taken here and the list is asked for.
     if settings.editable && settings.complete.is_some() && inserting {
         let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-        if facts.any_event(|event| matches!(event, egui::Event::Cut)) {
-            facts.retain(|event| !matches!(event, egui::Event::Cut));
+        if facts.any_event(|event| matches!(event, crate::configure::input::InputEvent::Cut)) {
+            facts.retain(|event| !matches!(event, crate::configure::input::InputEvent::Cut));
             if let Some(session) = session.as_deref_mut() {
                 super::helix_insert_keys::want_completion(session);
             }

@@ -43,8 +43,15 @@ impl crate::App {
             .map(super::helix_run::current_mode)
         {
             if mode != super::helix::Mode::Insert {
-                input
-                    .retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }));
+                input.retain(|event| {
+                    !matches!(
+                        event,
+                        crate::configure::input::InputEvent::Key {
+                            key: crate::configure::input::Key::Tab,
+                            ..
+                        }
+                    )
+                });
             }
             return;
         }
@@ -56,9 +63,15 @@ impl crate::App {
             // An editable page draws the file itself and answers keys from the caret it shows.
             Mode::View if edits => {}
             // A view has nothing to indent, and nothing past this point may see the key.
-            Mode::View => {
-                input.retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }))
-            }
+            Mode::View => input.retain(|event| {
+                !matches!(
+                    event,
+                    crate::configure::input::InputEvent::Key {
+                        key: crate::configure::input::Key::Tab,
+                        ..
+                    }
+                )
+            }),
             _ => {}
         }
     }

@@ -39,12 +39,12 @@ pub(crate) fn clipboard(input: &InputFacts<'_>, doc: &mut Doc, editable: bool) -
     let mut cut = false;
     for event in input.events().iter() {
         match event {
-            egui::Event::Copy => copy = doc.selected_text(),
-            egui::Event::Cut => {
+            crate::configure::input::InputEvent::Copy => copy = doc.selected_text(),
+            crate::configure::input::InputEvent::Cut => {
                 copy = doc.selected_text();
                 cut = editable;
             }
-            egui::Event::Paste(text) if editable => {
+            crate::configure::input::InputEvent::Paste(text) if editable => {
                 let (from, to) = doc.selection().unwrap_or((doc.caret(), doc.caret()));
                 let _ = doc.commit_current(&[TextEdit::new(from, to, text.as_str())]);
                 changed = true;
@@ -76,7 +76,7 @@ pub(crate) fn keyboard(
         let texts: Vec<String> = events
             .iter()
             .filter_map(|event| match event {
-                egui::Event::Text(text) => Some(text.clone()),
+                crate::configure::input::InputEvent::Text(text) => Some(text.clone()),
                 _ => None,
             })
             .collect();
@@ -85,7 +85,9 @@ pub(crate) fn keyboard(
         let keys: Vec<(egui::Key, egui::Modifiers)> = events
             .iter()
             .filter_map(|event| match event {
-                egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+                crate::configure::input::InputEvent::Key { key, pressed: true, modifiers } => {
+                    Some(((*key).into(), (*modifiers).into()))
+                }
                 _ => None,
             })
             .collect();
@@ -114,7 +116,8 @@ pub(crate) fn keyboard(
     // platform's plain text event carries the same characters again.
     let ime_owns_text = doc.ime_owns_text();
     // A paste already carries its characters; the platform's text event repeats them.
-    let pasted = input.any_event(|event| matches!(event, egui::Event::Paste(_)));
+    let pasted =
+        input.any_event(|event| matches!(event, crate::configure::input::InputEvent::Paste(_)));
     let gate = super::text_gate::text_gate(modifiers.command, ime_owns_text, pasted);
     for text in texts {
         if gate.skips() {

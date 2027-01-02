@@ -81,9 +81,10 @@ pub(super) fn rename_field(
 mod tests;
 
 /// Text, paste, cut, and any key: while the field is up, nothing may reach the document.
-fn is_typing(event: &egui::Event) -> bool {
+fn is_typing(event: &crate::configure::input::InputEvent) -> bool {
+    use crate::configure::input::InputEvent;
     matches!(
         event,
-        egui::Event::Text(_) | egui::Event::Paste(_) | egui::Event::Cut | egui::Event::Key { .. }
+        InputEvent::Text(_) | InputEvent::Paste(_) | InputEvent::Cut | InputEvent::Key { .. }
     )
 }

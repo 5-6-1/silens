@@ -10,8 +10,9 @@ fn language_input_layers_read_the_shared_input_facts() {
     assert!(facts.contains("pub(crate) struct InputFacts"), "InputFacts lives in configure");
     assert!(facts.contains("pub(crate) fn capture("), "InputFacts is captured once per frame");
     assert!(
-        facts.contains("events: RefCell<Vec<Event>>")
-            && claims.contains("pub(crate) fn retain(&self, mut keep: impl FnMut(&Event) -> bool)"),
+        facts.contains("events: RefCell<Vec<InputEvent>>")
+            && claims
+                .contains("pub(crate) fn retain(&self, mut keep: impl FnMut(&InputEvent) -> bool)"),
         "the retained snapshot follows every claim the facts apply to the context"
     );
     assert!(

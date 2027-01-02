@@ -1,8 +1,8 @@
 //! Per-frame input facts, captured once and shared by every key layer.
 //!
-//! The raw `egui::Event`s and focus state for a frame are read here only. Key consumers decide
-//! from these facts what a keystroke means and record which events they consumed; the consuming
-//! layer applies that decision to the context before the next layer runs, and the retained
+//! The events and focus state for a frame are read here only. Key consumers decide from these
+//! facts what a keystroke means and record which events they consumed; the consuming layer
+//! applies that decision to the frontend's queue before the next layer runs, and the retained
 //! snapshot follows it, so no layer has to re-read the raw events to know whether a key is still
 //! available.
 
@@ -10,10 +10,13 @@ use std::cell::RefCell;
 
 use egui::{Context, Event, Modifiers, Pos2, Vec2};
 
+use crate::configure::input::InputEvent;
+
 /// What the input devices and focus state reported for one frame.
 pub(crate) struct InputFacts<'a> {
     ctx: &'a Context,
-    events: RefCell<Vec<Event>>,
+    events: RefCell<Vec<InputEvent>>,
+    source_events: RefCell<Vec<Event>>,
     modifiers: Modifiers,
     pointer_pressed: bool,
     pointer_hover: Option<Pos2>,
@@ -42,7 +45,7 @@ pub(crate) struct InputFacts<'a> {
 impl<'a> InputFacts<'a> {
     pub(crate) fn capture(ctx: &'a Context) -> Self {
         let (
-            events,
+            raw_events,
             modifiers,
             pointer_pressed,
             pointer_hover,
@@ -90,9 +93,18 @@ impl<'a> InputFacts<'a> {
                 input.viewport().inner_rect.map_or(Vec2::ZERO, |rect| rect.size()),
             )
         });
+        let mut events = Vec::with_capacity(raw_events.len());
+        let mut source_events = Vec::with_capacity(raw_events.len());
+        for event in raw_events {
+            if let Some(neutral) = InputEvent::from_egui(&event) {
+                events.push(neutral);
+                source_events.push(event);
+            }
+        }
         Self {
             ctx,
             events: RefCell::new(events),
+            source_events: RefCell::new(source_events),
             modifiers,
             pointer_pressed,
             pointer_hover,
@@ -120,7 +132,7 @@ impl<'a> InputFacts<'a> {
     }
 
     /// The events still up for grabs, after every earlier layer's claims.
-    pub(crate) fn events(&self) -> std::cell::Ref<'_, Vec<Event>> {
+    pub(crate) fn events(&self) -> std::cell::Ref<'_, Vec<InputEvent>> {
         self.events.borrow()
     }
 

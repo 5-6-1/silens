@@ -2,6 +2,7 @@
 
 use crate::App;
 use crate::app::ui::keyboard::KeyTarget;
+use crate::configure::input::InputEvent;
 use crate::configure::input_facts::InputFacts;
 use crate::lsp::{Popup, PopupKind};
 
@@ -26,20 +27,20 @@ pub(super) fn helix_insert_completion_chord(
         && input.has_cut()
 }
 
-fn input_event(event: &egui::Event) -> bool {
+fn input_event(event: &InputEvent) -> bool {
     matches!(
         event,
-        egui::Event::Key { pressed: true, .. }
-            | egui::Event::Text(_)
-            | egui::Event::Paste(_)
-            | egui::Event::Cut
+        InputEvent::Key { pressed: true, .. }
+            | InputEvent::Text(_)
+            | InputEvent::Paste(_)
+            | InputEvent::Cut
     )
 }
 
 /// Any keyboard event closes a hover card the pointer has not entered; copying arrives as
 /// `Event::Copy` without a key press of its own.
-fn hover_dismisses(event: &egui::Event) -> bool {
-    input_event(event) || matches!(event, egui::Event::Copy)
+fn hover_dismisses(event: &InputEvent) -> bool {
+    input_event(event) || matches!(event, InputEvent::Copy)
 }
 
 enum CompletionEdit {
@@ -47,18 +48,18 @@ enum CompletionEdit {
     Erase,
 }
 
-fn completion_edit(event: &egui::Event) -> Option<CompletionEdit> {
+fn completion_edit(event: &InputEvent) -> Option<CompletionEdit> {
     match event {
-        egui::Event::Text(text)
+        InputEvent::Text(text)
             if !text.is_empty() && text.chars().all(|ch| ch.is_alphanumeric() || ch == '_') =>
         {
             Some(CompletionEdit::Type(text.clone()))
         }
-        egui::Event::Key { key: egui::Key::Backspace, pressed: true, modifiers, .. }
-            if modifiers.is_none() =>
-        {
-            Some(CompletionEdit::Erase)
-        }
+        InputEvent::Key {
+            key: crate::configure::input::Key::Backspace,
+            pressed: true,
+            modifiers,
+        } if modifiers.is_none() => Some(CompletionEdit::Erase),
         _ => None,
     }
 }

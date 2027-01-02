@@ -38,18 +38,19 @@ pub(crate) fn take_keys(ui: &egui::Ui) -> Action {
 }
 
 /// What a popup key asks for, if the event is one.
-fn popup_action(event: &egui::Event) -> Action {
-    let egui::Event::Key { key, pressed: true, modifiers, .. } = event else {
+fn popup_action(event: &crate::configure::input::InputEvent) -> Action {
+    let crate::configure::input::InputEvent::Key { key, pressed: true, modifiers } = event else {
         return Action::Nothing;
     };
     if modifiers.ctrl || modifiers.command || modifiers.alt {
         return Action::Nothing;
     }
+    use crate::configure::input::Key;
     match key {
-        egui::Key::ArrowUp => Action::Step(-1),
-        egui::Key::ArrowDown => Action::Step(1),
-        egui::Key::Enter | egui::Key::Tab => Action::Accept,
-        egui::Key::Escape => Action::Close,
+        Key::ArrowUp => Action::Step(-1),
+        Key::ArrowDown => Action::Step(1),
+        Key::Enter | Key::Tab => Action::Accept,
+        Key::Escape => Action::Close,
         _ => Action::Nothing,
     }
 }

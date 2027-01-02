@@ -1,18 +1,18 @@
 use super::*;
-use egui::Modifiers;
+use crate::configure::input::Modifiers;
 
-fn key(key: Key, modifiers: Modifiers) -> Event {
-    Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+fn key(key: Key, modifiers: Modifiers) -> InputEvent {
+    InputEvent::Key { key, pressed: true, modifiers }
 }
 
 #[test]
 fn typed_pasted_and_composed_names_survive_as_clean_insertions() {
     let actions = actions(&[
-        Event::Text("wallet".into()),
-        Event::Text("\n\t".into()),
-        Event::Paste("余额\r\n".into()),
-        Event::Ime(ImeEvent::Commit("\u{7}新名".into())),
-        Event::Cut,
+        InputEvent::Text("wallet".into()),
+        InputEvent::Text("\n\t".into()),
+        InputEvent::Paste("余额\r\n".into()),
+        InputEvent::ImeCommit("\u{7}新名".into()),
+        InputEvent::Cut,
     ]);
     assert_eq!(
         actions.ops,
@@ -24,10 +24,10 @@ fn typed_pasted_and_composed_names_survive_as_clean_insertions() {
 #[test]
 fn editing_keys_stay_in_the_order_they_were_pressed() {
     let actions = actions(&[
-        Event::Text("a".into()),
+        InputEvent::Text("a".into()),
         key(Key::Backspace, Modifiers::NONE),
         key(Key::Delete, Modifiers::NONE),
-        Event::Text("b".into()),
+        InputEvent::Text("b".into()),
         key(Key::A, Modifiers::NONE),
     ]);
     assert_eq!(

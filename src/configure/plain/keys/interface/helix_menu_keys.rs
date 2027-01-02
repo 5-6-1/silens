@@ -13,8 +13,10 @@ pub(super) fn take_keys(ctx: &egui::Context, pick: impl Fn(egui::Key) -> Option<
         let events = facts.events();
         for event in events.iter() {
             match event {
-                egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
-                    if let Some(value) = pick(*key) {
+                crate::configure::input::InputEvent::Key { key, pressed: true, modifiers }
+                    if !modifiers.command =>
+                {
+                    if let Some(value) = pick((*key).into()) {
                         sum += value;
                     }
                 }
@@ -23,8 +25,10 @@ pub(super) fn take_keys(ctx: &egui::Context, pick: impl Fn(egui::Key) -> Option<
         }
     }
     facts.retain(|event| match event {
-        egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
-            pick(*key).is_none()
+        crate::configure::input::InputEvent::Key { key, pressed: true, modifiers }
+            if !modifiers.command =>
+        {
+            pick((*key).into()).is_none()
         }
         _ => true,
     });

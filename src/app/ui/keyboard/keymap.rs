@@ -208,11 +208,11 @@ impl App {
             );
         }
         input.retain(|event| match event {
-            egui::Event::Key { key, pressed: true, modifiers, .. } => {
-                !stale.iter().any(|chord| chord.matches(modifiers, *key))
+            crate::configure::input::InputEvent::Key { key, pressed: true, modifiers } => {
+                !stale.iter().any(|chord| chord.matches(*modifiers, *key))
             }
-            egui::Event::Copy => !copy,
-            egui::Event::Cut => !cut,
+            crate::configure::input::InputEvent::Copy => !copy,
+            crate::configure::input::InputEvent::Cut => !cut,
             _ => true,
         });
     }

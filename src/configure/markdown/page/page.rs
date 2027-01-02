@@ -204,10 +204,16 @@ impl Page {
         // otherwise answer a copy of its own (empty) text, because it is not the document.
         let (copied, cut) = {
             let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-            let copied = facts.events().contains(&egui::Event::Copy);
-            let cut = facts.events().contains(&egui::Event::Cut);
+            let copied = facts.events().contains(&crate::configure::input::InputEvent::Copy);
+            let cut = facts.events().contains(&crate::configure::input::InputEvent::Cut);
             if copied || cut {
-                facts.retain(|event| !matches!(event, egui::Event::Copy | egui::Event::Cut));
+                facts.retain(|event| {
+                    !matches!(
+                        event,
+                        crate::configure::input::InputEvent::Copy
+                            | crate::configure::input::InputEvent::Cut
+                    )
+                });
             }
             (copied, cut)
         };
@@ -241,7 +247,11 @@ impl Page {
             let keys = events
                 .iter()
                 .filter(|event| {
-                    matches!(event, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. })
+                    matches!(
+                        event,
+                        crate::configure::input::InputEvent::Text(_)
+                            | crate::configure::input::InputEvent::Key { pressed: true, .. }
+                    )
                 })
                 .count();
             (facts.pointer_pressed(), keys)

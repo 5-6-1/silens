@@ -144,11 +144,13 @@ pub(crate) fn fine_lines(ui: &egui::Ui, over_bar: bool) -> f32 {
         .events()
         .iter()
         .filter_map(|event| match event {
-            egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
-                egui::MouseWheelUnit::Line => delta.y,
-                egui::MouseWheelUnit::Point => delta.y / 40.0,
-                egui::MouseWheelUnit::Page => delta.y * 10.0,
-            }),
+            crate::configure::input::InputEvent::MouseWheel { unit, delta_y, .. } => {
+                Some(match unit {
+                    crate::configure::input::MouseWheelUnit::Line => *delta_y,
+                    crate::configure::input::MouseWheelUnit::Point => *delta_y / 40.0,
+                    crate::configure::input::MouseWheelUnit::Page => *delta_y * 10.0,
+                })
+            }
             _ => None,
         })
         .sum::<f32>()

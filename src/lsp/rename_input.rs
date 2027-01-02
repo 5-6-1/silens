@@ -4,8 +4,9 @@ use super::{LspSession, RenameSession};
 use super::{cancel, cancel_waiting, confirm, quiet_complete};
 use crate::App;
 use crate::app::doc::multi;
+use crate::configure::input::{InputEvent, Key};
 use crate::configure::input_facts::InputFacts;
-use egui::{Context, Event, ImeEvent, Key};
+use egui::Context;
 
 /// Put the caret and selection back where the reader left them before the live rename.
 pub(super) fn restore(app: &mut App, active: usize, session: &RenameSession) {
@@ -108,17 +109,17 @@ pub(crate) fn handle_keys(
     true
 }
 
-fn actions(events: &[Event]) -> Actions {
+fn actions(events: &[InputEvent]) -> Actions {
     let mut result = Actions::default();
     for event in events {
         match event {
-            Event::Text(text) | Event::Paste(text) | Event::Ime(ImeEvent::Commit(text)) => {
+            InputEvent::Text(text) | InputEvent::Paste(text) | InputEvent::ImeCommit(text) => {
                 let clean = sanitize(text);
                 if !clean.is_empty() {
                     result.ops.push(Op::Insert(clean));
                 }
             }
-            Event::Key { key, pressed: true, modifiers, .. } => match key {
+            InputEvent::Key { key, pressed: true, modifiers } => match key {
                 Key::Escape => result.cancel = true,
                 Key::Enter if !modifiers.command && !modifiers.alt => result.confirm = true,
                 Key::Backspace => result.ops.push(Op::Backspace),

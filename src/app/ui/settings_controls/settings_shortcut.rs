@@ -95,15 +95,26 @@ pub(crate) fn capture(recorder: &mut Recorder, draft: &mut Option<Draft>, input:
     let pressed = {
         let events = input.events();
         events.iter().rev().find_map(|event| match event {
-            egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
+            crate::configure::input::InputEvent::Key { key, pressed: true, modifiers } => {
+                Some((*key, *modifiers))
+            }
             _ => None,
         })
     };
     input.retain(|event| {
-        !matches!(event, egui::Event::Key { .. } | egui::Event::Text(_) | egui::Event::Paste(_))
+        !matches!(
+            event,
+            crate::configure::input::InputEvent::Key { .. }
+                | crate::configure::input::InputEvent::Text(_)
+                | crate::configure::input::InputEvent::Paste(_)
+        )
     });
     let Some((key, modifiers)) = pressed else { return };
-    if key == egui::Key::Escape && !modifiers.command && !modifiers.alt && !modifiers.shift {
+    if key == crate::configure::input::Key::Escape
+        && !modifiers.command
+        && !modifiers.alt
+        && !modifiers.shift
+    {
         recorder.listening = None;
         recorder.pending = None;
         return;
@@ -112,7 +123,7 @@ pub(crate) fn capture(recorder: &mut Recorder, draft: &mut Option<Draft>, input:
         return;
     }
     let Some(line) = recorder.listening else { return };
-    let Some(chord) = keymap::chord_text(key, modifiers) else { return };
+    let Some(chord) = keymap::chord_text(key.into(), modifiers.into()) else { return };
     let Some(draft) = draft.as_mut() else {
         recorder.listening = None;
         return;

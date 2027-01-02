@@ -84,9 +84,14 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 - `InputFacts` 的键位认领接口同步中性化：`consume`、`drop_pressed_key`、`consume_chord`
   接受 `impl Into<configure::input::{Key, Modifiers}>`，内部再桥接到 egui 的
   `consume_key`；架构守卫测试已更新为检查新签名。
-- 下一步：继续把 `InputFacts` 其余 egui 接口（`consume`、`drop_pressed_key`、
-  `consume_chord` 以及事件快照 `Event`）改为中性输入事件/词汇，随后把命令参数与 GUI
-  状态从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
+- 事件快照已中性化：`InputFacts` 捕获并对外提供 `configure::input::InputEvent`
+  （`Key`/`Text`/`Paste`/`Copy`/`Cut`/`ImePreedit`/`ImeCommit`/`PointerButton`/
+  `MouseWheel`），内部保留平行的原始 egui 事件用于精确认领；13 个语言层与输入消费者
+  （LSP 悬停/补全、重命名与片段输入、只读提示、键盘映射、配置快捷键、Markdown 分页、
+  Hex、Helix 键位、指针与滚动）全部改读中性事件。2004 个测试（另 2 个忽略通过），
+  `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings` 通过。
+- 下一步：把命令参数与 GUI 状态从 `egui::Context` 解耦，按真实帧顺序抽取 CPUI 可直接
+  消费的输入/命令边界，再逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

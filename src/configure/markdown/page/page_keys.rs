@@ -89,39 +89,55 @@ pub(super) fn keystrokes(
     // back each frame, which is how "ceshi" once landed as "ccece'sce'sh...测试". So the
     // pre-edit is dropped and only the commit is taken.
     facts.retain(|event| match event {
-        egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
+        crate::configure::input::InputEvent::ImeCommit(text) => {
             composed = true;
             if !text.is_empty() {
                 ops.push(Op::Commit(text.clone()));
             }
             false
         }
-        egui::Event::Ime(egui::ImeEvent::Preedit { .. }) => false,
+        crate::configure::input::InputEvent::ImePreedit(_) => false,
         _ => true,
     });
     if !composed {
         facts.retain(|event| match event {
-            egui::Event::Text(text) if !text.is_empty() => {
+            crate::configure::input::InputEvent::Text(text) if !text.is_empty() => {
                 ops.push(Op::Insert(text.clone()));
                 false
             }
-            egui::Event::Paste(text) if !text.is_empty() => {
+            crate::configure::input::InputEvent::Paste(text) if !text.is_empty() => {
                 ops.push(Op::Paste(text.clone()));
                 false
             }
-            egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } => {
+            crate::configure::input::InputEvent::Key {
+                key: crate::configure::input::Key::Enter,
+                pressed: true,
+                modifiers,
+            } => {
                 ops.push(Op::Enter(modifiers.shift));
                 false
             }
-            egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
+            crate::configure::input::InputEvent::Key {
+                key: crate::configure::input::Key::Backspace,
+                pressed: true,
+                ..
+            } => {
                 ops.push(Op::Backspace);
                 false
             }
-            egui::Event::Key { key: egui::Key::Delete, pressed: true, .. } => {
+            crate::configure::input::InputEvent::Key {
+                key: crate::configure::input::Key::Delete,
+                pressed: true,
+                ..
+            } => {
                 ops.push(Op::Delete);
                 false
             }
-            egui::Event::Key { key: egui::Key::Tab, pressed: true, modifiers, .. } => {
+            crate::configure::input::InputEvent::Key {
+                key: crate::configure::input::Key::Tab,
+                pressed: true,
+                modifiers,
+            } => {
                 indent = Some(!modifiers.shift);
                 false
             }

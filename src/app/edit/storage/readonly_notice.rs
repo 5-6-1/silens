@@ -95,8 +95,9 @@ impl App {
         // must not count: a moving mouse would dismiss the notice before it was ever read.
         let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
         let clicked = facts.pointer_any_click();
-        let keyed =
-            facts.any_event(|event| matches!(event, egui::Event::Key { pressed: true, .. }));
+        let keyed = facts.any_event(|event| {
+            matches!(event, crate::configure::input::InputEvent::Key { pressed: true, .. })
+        });
         if clicked || keyed {
             self.chip = None;
         }

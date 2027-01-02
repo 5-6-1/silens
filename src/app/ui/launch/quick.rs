@@ -56,7 +56,7 @@ impl App {
             events
                 .iter()
                 .filter_map(|event| match event {
-                    egui::Event::Text(text) => Some(text.clone()),
+                    crate::configure::input::InputEvent::Text(text) => Some(text.clone()),
                     _ => None,
                 })
                 .collect()
@@ -67,7 +67,7 @@ impl App {
         if let Some(quick) = self.quick.as_mut() {
             quick.query.push_str(&typed);
         }
-        input.retain(|event| !matches!(event, egui::Event::Text(_)));
+        input.retain(|event| !matches!(event, crate::configure::input::InputEvent::Text(_)));
     }
 
     pub(crate) fn quick_open_overlay(&mut self, ctx: &egui::Context) {

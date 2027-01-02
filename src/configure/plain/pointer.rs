@@ -54,8 +54,8 @@ pub(crate) fn pointer(
         || input.any_event(|event| {
             matches!(
                 event,
-                egui::Event::PointerButton {
-                    button: egui::PointerButton::Primary,
+                crate::configure::input::InputEvent::PointerButton {
+                    button: crate::configure::input::PointerButton::Primary,
                     pressed: true,
                     modifiers,
                     ..

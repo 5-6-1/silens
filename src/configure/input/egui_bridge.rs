@@ -2,7 +2,55 @@
 //!
 //! This adapter disappears together with egui once the CPUI frontend is the only one left.
 
-use super::{Key, Modifiers};
+use super::{InputEvent, Key, Modifiers, MouseWheelUnit, PointerButton};
+
+impl InputEvent {
+    /// Reduce an egui event to the neutral input vocabulary, when the editing layers care about it.
+    pub(crate) fn from_egui(event: &egui::Event) -> Option<Self> {
+        Some(match event {
+            egui::Event::Key { key, pressed, modifiers, .. } => Self::Key {
+                key: Key::from(key),
+                pressed: *pressed,
+                modifiers: Modifiers::from(modifiers),
+            },
+            egui::Event::Text(text) => Self::Text(text.clone()),
+            egui::Event::Paste(text) => Self::Paste(text.clone()),
+            egui::Event::Copy => Self::Copy,
+            egui::Event::Cut => Self::Cut,
+            egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => {
+                Self::ImePreedit(text.clone())
+            }
+            egui::Event::Ime(egui::ImeEvent::Commit(text)) => Self::ImeCommit(text.clone()),
+            egui::Event::PointerButton { button, pressed, modifiers, .. } => Self::PointerButton {
+                button: PointerButton::from(button),
+                pressed: *pressed,
+                modifiers: Modifiers::from(modifiers),
+            },
+            egui::Event::MouseWheel { unit, delta, .. } => Self::MouseWheel {
+                unit: match unit {
+                    egui::MouseWheelUnit::Line => MouseWheelUnit::Line,
+                    egui::MouseWheelUnit::Point => MouseWheelUnit::Point,
+                    egui::MouseWheelUnit::Page => MouseWheelUnit::Page,
+                },
+                delta_x: delta.x,
+                delta_y: delta.y,
+            },
+            _ => return None,
+        })
+    }
+}
+
+impl From<&egui::PointerButton> for PointerButton {
+    fn from(button: &egui::PointerButton) -> Self {
+        match button {
+            egui::PointerButton::Primary => Self::Primary,
+            egui::PointerButton::Secondary => Self::Secondary,
+            egui::PointerButton::Middle => Self::Middle,
+            egui::PointerButton::Extra1 => Self::Extra1,
+            egui::PointerButton::Extra2 => Self::Extra2,
+        }
+    }
+}
 
 impl From<&egui::Key> for Key {
     fn from(key: &egui::Key) -> Self {

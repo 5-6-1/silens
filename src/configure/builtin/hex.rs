@@ -145,8 +145,13 @@ impl Render for HexRender {
                         facts.retain(|event| {
                             !matches!(
                                 event,
-                                egui::Event::Key { key: egui::Key::C, pressed: true, modifiers, .. }
-                                    if modifiers.matches_logically(egui::Modifiers::COMMAND)
+                                crate::configure::input::InputEvent::Key {
+                                    key: crate::configure::input::Key::C,
+                                    pressed: true,
+                                    modifiers,
+                                    ..
+                                } if modifiers
+                                    .matches_logically(crate::configure::input::Modifiers::COMMAND)
                             )
                         });
                     }

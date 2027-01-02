@@ -283,10 +283,14 @@ pub(crate) fn show(ctx: &egui::Context, menu: &mut Menu) -> Option<Action> {
     let facts = crate::configure::input_facts::InputFacts::capture(ctx);
     let printed = |ch: char| menu.rows.iter().any(|(key, _)| key.starts_with(ch));
     let typed = facts.events().iter().find_map(|event| match event {
-        egui::Event::Text(text) => text.chars().next().filter(|ch| printed(*ch)),
+        crate::configure::input::InputEvent::Text(text) => {
+            text.chars().next().filter(|ch| printed(*ch))
+        }
         _ => None,
     });
-    facts.retain(|event| !matches!(event, egui::Event::Text(text) if text.chars().next().is_some_and(printed)));
+    facts.retain(|event| {
+        !matches!(event, crate::configure::input::InputEvent::Text(text) if text.chars().next().is_some_and(printed))
+    });
     if let Some(row) =
         typed.and_then(|ch| menu.rows.iter().position(|(key, _)| key.starts_with(ch)))
     {

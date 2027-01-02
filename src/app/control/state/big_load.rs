@@ -4,6 +4,7 @@
 //! text, so this module reads it on a worker, reports progress, and hands the text back. The tab
 //! stays read-only until then — the switch happens when there is something to switch to.
 
+use crate::configure::input::InputEvent;
 use crate::{CONFIGURES, Data, ForcedReadOnly, Mode};
 
 /// One load in flight, for one tab.
@@ -95,7 +96,7 @@ impl crate::App {
         // A key, not any event: the window being focused is an event too, and treating that as
         // "the reader is editing" made every huge file load itself the moment it opened.
         let typed = crate::configure::input_facts::InputFacts::capture(ctx).any_event(|event| {
-            matches!(event, egui::Event::Key { pressed: true, .. } | egui::Event::Text(_))
+            matches!(event, InputEvent::Key { pressed: true, .. } | InputEvent::Text(_))
         });
         let now = std::time::Instant::now();
         let mut asked = (0..self.tabs.len())

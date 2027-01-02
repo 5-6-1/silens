@@ -89,21 +89,22 @@ impl App {
 }
 
 /// The events that would reach the document: text, paste, cut, and the editing keys.
-fn is_typing(event: &egui::Event) -> bool {
+fn is_typing(event: &crate::configure::input::InputEvent) -> bool {
+    use crate::configure::input::{InputEvent, Key};
     matches!(
         event,
-        egui::Event::Text(_)
-            | egui::Event::Paste(_)
-            | egui::Event::Cut
-            | egui::Event::Key {
-                key: egui::Key::Backspace
-                    | egui::Key::Delete
-                    | egui::Key::Enter
-                    | egui::Key::Tab
-                    | egui::Key::Escape
-                    | egui::Key::S
-                    | egui::Key::D
-                    | egui::Key::C,
+        InputEvent::Text(_)
+            | InputEvent::Paste(_)
+            | InputEvent::Cut
+            | InputEvent::Key {
+                key: Key::Backspace
+                    | Key::Delete
+                    | Key::Enter
+                    | Key::Tab
+                    | Key::Escape
+                    | Key::S
+                    | Key::D
+                    | Key::C,
                 ..
             }
     )
