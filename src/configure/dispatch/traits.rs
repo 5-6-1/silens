@@ -119,6 +119,14 @@ pub trait Identity: Send + Sync {
 #[allow(dead_code)]
 pub trait RenderConfigure: Identity {
     fn render(&self, t: &Document) -> Option<Box<dyn Render>>;
+
+    /// The CPUI renderer for this configuration, when one has been ported. The shell asks the
+    /// same object that answers `render`, so both frontends share one capability declaration.
+    #[cfg(feature = "cpui")]
+    fn cpui_render(&self, _doc: &Document) -> Option<Box<dyn super::CpuiRender>> {
+        None
+    }
+
     /// The text a renderer presents, when it presents text at all.
     fn text<'a>(&self, doc: &'a Document) -> Option<&'a str> {
         match doc.data() {

@@ -181,6 +181,13 @@ pub use view::View;
 mod traits;
 pub use traits::{Identity, Render, RenderConfigure};
 
+/// The CPUI render contract exists only in CPUI builds while egui stays the shipped frontend.
+#[cfg(feature = "cpui")]
+#[path = "dispatch/cpui.rs"]
+mod cpui;
+#[cfg(feature = "cpui")]
+pub(crate) use cpui::CpuiRender;
+
 #[path = "dispatch/value.rs"]
 mod value;
 pub use self::value::{Parameter, ParameterValue, ParameterValues};

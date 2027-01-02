@@ -13,8 +13,9 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 - 正文、正文滚动之外的呈现、配置浮层、快捷工具槽、文档命令槽、底部提示/输入行属于各
   `Configure`（`RenderConfigure`、`Configure`、`Render`、`Host`）；默认文本的编辑、光标、补全、
   Space / `g` / `:`、状态行都属于 `configure/plain/`。
-- 每帧顺序固定为：配置浮层 → 配置身体 → 外壳浮层；配置注册表 `CONFIGURES` 的九项配置
-  （Markdown、CSV、JSON、SVG、图片、设置、只读、默认、十六进制）都必须经同一套分发到达。
+- 每帧顺序固定为：配置浮层 → 配置身体 → 外壳浮层；配置注册表 `CONFIGURES` 的八项配置
+  （Markdown、CSV、JSON、SVG、图片、设置、默认、十六进制）都必须经同一套分发到达；只读是
+  默认配置的参数与标签页守卫，不是独立配置。
 - 打开的文档缓冲区是唯一数据源；渲染路径不持有或重建缓冲区；副作用通过 `Host` 与 `Command`
   回到外壳。核心状态、命令、LSP、配置与存储不重写。
 
@@ -24,7 +25,7 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
 精简前端：自己画标签与正文、自己用 `Doc` 处理键入/删除/caret，再逐步补菜单和对话框。它
 直接调用核心命令和 `Doc`，完全绕开了 `CONFIGURES`、`Render::body`/`Render::draw`、`Host`、
 `Command`、`document_tools()`、`overlays()` 与默认文本配置。结果是只有一个能敲字的独立
-demo，既不是原版 silens 的界面框架，也不是九项配置的迁移；相关内存数字只代表这个精简壳，
+  demo，既不是原版 silens 的界面框架，也不是各配置的迁移；相关内存数字只代表这个精简壳，
 不能当作迁移收益。
 
 处理：从主工作树移除 `src/cpui_ui/`、`SILENS_UI=cpui` 入口与 Cargo 的 CPUI 依赖，恢复原有
@@ -48,6 +49,23 @@ demo，既不是原版 silens 的界面框架，也不是九项配置的迁移�
 
 在框架接入完成前，不把 CPUI 路径作为可用的产品入口对外展示；集中迁移期以原有 egui 前端
 作为唯一视觉与交互基准，只有通过框架、覆盖完整界面后，CPUI 才称为“迁移完成”。
+
+## 当前进展（2027-01-02）
+
+- `Cargo.toml` 增加 feature 门控的可选依赖 `cpui = "=0.5.0"`（`[features] cpui = ["dep:cpui"]`）。
+  默认构建不编译 CPUI，仍以 eframe/egui 为唯一界面；在完整界面接通前不恢复 `SILENS_UI`
+  或任何半成品入口。
+- `src/configure/dispatch/cpui.rs` 定义 CPUI 侧渲染契约：`CpuiView` 与 `CpuiRender`，钩子镜像
+  `Render`（`draw`、`wants_text_body`、`wants_conf_form`、`overlays`、`document_tools`、
+  `switch_mode`、`goto_line`、`current_line`、`refreshed`、`typed`、`wants_repaint`、
+  `take_chords`、`byte_at`），不依赖 egui 类型。
+- `RenderConfigure::cpui_render` 返回 `Option<Box<dyn CpuiRender>>`，默认 `None`；壳层只问同一
+  配置对象要渲染器，不按配置名分支，也不存在静默占位实现。
+- `docs/framework.md` 同步更正配置表为八项（只读是参数不是配置）以及两条身体的真实契约。
+  已通过 `cargo check`、`cargo clippy --all-targets -- -D warnings`（默认与 `--features cpui`
+  两套）与默认 `cargo test`（1999 通过、2 忽略、集成 9 通过）。
+- 下一步：按框架真实帧顺序实现 CPUI 宿主/壳层，把 `App` 的命令与输入事实从 `egui::Context`
+  解耦，再逐配置提供 `cpui_render` 实现；目前尚无 CPUI 渲染器。
 
 ## 设计模式与架构考量
 
@@ -81,7 +99,7 @@ demo，既不是原版 silens 的界面框架，也不是九项配置的迁移�
 
 ## 复杂度与性能分析
 
-- 复杂度集中在 egui 耦合的 UI 消费侧：核心模型、LSP 与配置逻辑不动；最大成本是九项配置
+- 复杂度集中在 egui 耦合的 UI 消费侧：核心模型、LSP 与配置逻辑不动；最大成本是八项配置
   与外壳、浮层的逐屏移植和输入适配。
 - 性能目标不变：移除 wgpu/glow 等驱动栈与 egui/eframe 基座，按需字体与按需加载结合，把
   idle 从 110.2 MiB（software）向 tens-of-MB 推进；以完整界面实测为准，不拿精简 demo 的

@@ -24,22 +24,25 @@
 |---|---|
 | `Identity` | `name()`、`aspect()`、`suit()`、`admits()`：名字、属性与接受的后缀 |
 | `RenderConfigure: Identity` | `render(&Document)`、`text()`、`loads_text()`、`is_page()`、`reads_source()`、`renders_binary()`、`parameters()`、`search()`、`act()` 等呈现与参数声明 |
-| `Configure: RenderConfigure` | `editable()`、`opens_editing()`、`key_mode()`、`syntax_field()`、`overlays()`、`document_tools()` 等编辑与外壳协作钩子 |
-| `Render` | `draw(ui, &mut View)`、`body(ui, &mut dyn Host)`、切换面、刷新、光标/输入衔接等身体操作 |
+| `Configure: RenderConfigure` | `editable()`、`opens_editing()`、`key_mode()`、`syntax_field()` 等编辑声明；编辑能力由 `Render` 的同名实现回答壳层询问 |
+| `Render` | `draw(ui, &mut View)`、`wants_text_body` / `wants_conf_form`、`overlays()`、`document_tools()`、切换面、刷新、光标/输入衔接等身体操作 |
 | `Host` | 外壳交给身体的受限接口：应用命令、打开文件、切标签、通知、调参数、焦点等 |
 
 `OverlayScope` 是 `configure/rendering/overlay.rs` 里的内部浮层辅助类型，不是公开契约。
-`CONFIGURES` 是 `[&dyn Configure; 9]` 的共享引用表，顺序为 Markdown、CSV 表格、JSON、SVG、
-图片、设置、只读、默认、十六进制；常量 `SETTINGS_CONFIG = 5`、`READ_ONLY_CONFIG = 6`、
-`PLAIN_CONFIG = 7`。第一个承认后缀的配置胜出，手动选择或后缀映射可覆盖自动结果。
-所有钩子只取 `&self`；跨帧缓存放在 `App::render` 持有的 `Render` 对象里。
+`CONFIGURES` 是 `[&dyn Configure; 8]` 的共享引用表，顺序为 Markdown、CSV 表格、JSON、SVG、
+图片、设置、默认、十六进制；常量 `SETTINGS_CONFIG = 5`、`PLAIN_CONFIG = 6`。只读不是独立配置，
+它是默认配置的 `readonly` 参数与标签页只读守卫的组合。第一个承认后缀的配置胜出，手动选择或
+后缀映射可覆盖自动结果。声明类钩子取 `&self`，绘制与交互钩子取 `&mut self`；跨帧缓存放在
+`App::render` 持有的 `Render` 对象里。
 
 ## 身体的两条通道
 
 - **只画**：`Render::draw(ui, &mut View)`。`View` 提供文档、宽度、滚动、参数、缓存、调色板
-  与命令通道；可保存跨帧渲染状态。
-- **要动手**：`Render::body(ui, &mut dyn Host)` 返回 `true` 表示这一帧由它处理。身体每帧
-  创建，一切副作用通过 `Host` 或 `Command` 回到外壳，不得直接改别的标签或写盘。
+  与命令通道；可保存跨帧渲染状态。设置表单是其中一个特例：`wants_conf_form()` 让外壳先把
+  设置表单状态准备好，再交给它绘制。
+- **借外壳动手**：`wants_text_body()` 回答这一帧的正文是不是默认文本身体；是则由外壳从
+  标签状态中取出文档与编辑状态交给 `configure::plain::show` 绘制。其余副作用只能通过
+  `Host` 或 `Command` 回到外壳，不得直接改别的标签或写盘。
 
 写反了通常不是编译错误，而是丢状态、借用冲突或一帧里重复应用输入。
 
@@ -77,7 +80,7 @@
 2. 工具栏、链接对话框等留在家配置目录，不搬到 `app/ui/`。
 3. 默认文本配置给出自己的身体，输入门与底部条住在 `configure/plain/`。
 4. 渲染路径不持有或重建文档缓冲区。
-5. 身体分发与命令槽只问 trait；九项注册配置能力齐全。
+5. 身体分发与命令槽只问 trait；八项注册配置能力齐全。
 6. 设置配置与普通文档遵守同一条缓冲/草稿/保存路径；按字段名或文件名写死控件的回归由设置测试阻止。
 
 ## 加一个配置
