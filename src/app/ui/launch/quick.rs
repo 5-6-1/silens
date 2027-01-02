@@ -219,7 +219,7 @@ impl App {
             let outside = facts.pointer_any_click()
                 && facts
                     .pointer_interact_pos()
-                    .is_some_and(|pos| !window.response.rect.contains(pos));
+                    .is_some_and(|pos| !window.response.rect.contains(pos.into()));
             close |= outside;
         }
         if let Some(path) = open_this {

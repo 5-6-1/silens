@@ -1,6 +1,9 @@
 //! The per-frame input facts keep egui's key, text, IME and pointer semantics.
 
 use super::InputFacts;
+use crate::configure::input::{
+    InputEvent, InputSnapshot, Key as NeutralKey, Modifiers as NeutralModifiers, Point, Vector,
+};
 use egui::{Context, Event, ImeEvent, Key, Modifiers, PointerButton};
 
 fn key(key: Key) -> Event {
@@ -240,4 +243,69 @@ fn a_formatting_chord_removes_its_key_and_typed_character() {
         "the chord and its typed character are gone: {left:?}"
     );
     assert!(left.iter().any(|event| matches!(event, Event::Key { key: Key::Enter, .. })));
+}
+
+fn neutral_key(key: NeutralKey, modifiers: NeutralModifiers) -> InputEvent {
+    InputEvent::Key { key, pressed: true, modifiers }
+}
+
+#[test]
+fn a_neutral_snapshot_exposes_pointer_geometry_and_focus_without_a_context() {
+    let input = InputFacts::from_snapshot(InputSnapshot {
+        pointer_hover: Some(Point { x: 3.0, y: 4.0 }),
+        pointer_delta: Vector { x: 1.0, y: -2.0 },
+        text_edit_focused: true,
+        wants_keyboard: true,
+        ..Default::default()
+    });
+    assert_eq!(input.pointer_hover(), Some(Point { x: 3.0, y: 4.0 }));
+    assert_eq!(input.pointer_delta(), Vector { x: 1.0, y: -2.0 });
+    assert!(input.text_edit_focused());
+    assert!(input.wants_keyboard());
+}
+
+#[test]
+fn a_neutral_claim_only_moves_the_retained_snapshot() {
+    let input = InputFacts::from_snapshot(InputSnapshot {
+        events: vec![
+            neutral_key(NeutralKey::F12, NeutralModifiers::NONE),
+            InputEvent::Text("a".to_owned()),
+            neutral_key(NeutralKey::Enter, NeutralModifiers::NONE),
+        ],
+        ..Default::default()
+    });
+    assert!(input.pressed(NeutralKey::F12));
+    input.consume(NeutralKey::F12);
+    assert!(!input.pressed(NeutralKey::F12), "the consumed key leaves the retained snapshot");
+    assert!(input.pressed(NeutralKey::Enter));
+    assert!(input.has_typed());
+    input.swallow_editing();
+    assert!(!input.has_typed());
+    assert!(input.events().is_empty());
+}
+
+#[test]
+fn a_neutral_formatting_chord_removes_its_typed_character() {
+    let input = InputFacts::from_snapshot(InputSnapshot {
+        events: vec![
+            neutral_key(NeutralKey::B, NeutralModifiers::COMMAND),
+            InputEvent::Text("b".to_owned()),
+            neutral_key(NeutralKey::Enter, NeutralModifiers::NONE),
+        ],
+        modifiers: NeutralModifiers::COMMAND,
+        ..Default::default()
+    });
+    assert!(input.consume_chord(NeutralModifiers::COMMAND, NeutralKey::B));
+    assert!(!input.has_typed(), "the typed character goes with the chord");
+    assert!(!input.consume_chord(NeutralModifiers::COMMAND, NeutralKey::B), "claimed once");
+    assert_eq!(input.events().len(), 1);
+    assert!(input.pressed(NeutralKey::Enter));
+}
+
+#[test]
+fn a_neutral_clipboard_copy_waits_for_the_frontend_to_drain_it() {
+    let input = InputFacts::from_snapshot(InputSnapshot::default());
+    input.copy_text("hé".to_owned());
+    assert_eq!(input.take_copied_text(), vec!["hé".to_owned()]);
+    assert!(input.take_copied_text().is_empty(), "a drained copy is not delivered twice");
 }

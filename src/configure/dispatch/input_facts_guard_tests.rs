@@ -10,7 +10,8 @@ fn language_input_layers_read_the_shared_input_facts() {
     assert!(facts.contains("pub(crate) struct InputFacts"), "InputFacts lives in configure");
     assert!(facts.contains("pub(crate) fn capture("), "InputFacts is captured once per frame");
     assert!(
-        facts.contains("events: RefCell<Vec<InputEvent>>")
+        facts.contains("state: RefCell<InputSnapshot>")
+            && facts.contains("pub(crate) fn from_snapshot(snapshot: InputSnapshot)")
             && claims
                 .contains("pub(crate) fn retain(&self, mut keep: impl FnMut(&InputEvent) -> bool)"),
         "the retained snapshot follows every claim the facts apply to the context"
@@ -150,6 +151,7 @@ fn raw_input_is_read_only_in_the_shared_facts_and_platform_layers() {
         }
         if relative == "src/configure/input_facts.rs"
             || relative == "src/configure/input_facts_claims.rs"
+            || relative == "src/configure/input_facts_backend.rs"
             || relative == "src/app/control/protocol/control_keys.rs"
             || relative == "src/app/ui/egui_shell.rs"
         {

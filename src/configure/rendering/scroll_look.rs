@@ -33,7 +33,7 @@ impl Look {
     /// The widths to draw with this frame: `(vertical, horizontal)`.
     pub(crate) fn update(&mut self, ui: &Ui, clip: Rect) -> (f32, f32) {
         let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-        let pointer = facts.pointer_interact_pos();
+        let pointer = facts.pointer_interact_pos().map(Into::into);
         let hot_vertical = pointer.is_some_and(|point| reaches_vertical(clip, point));
         let hot_horizontal = pointer.is_some_and(|point| reaches_horizontal(clip, point));
         let dt = facts.stable_dt().min(0.1);

@@ -223,8 +223,8 @@ pub(crate) fn tick(app: &mut crate::App, ctx: &egui::Context, click: Option<usiz
     let mut host = std::mem::take(&mut app.lsp);
     let facts = crate::configure::input_facts::InputFacts::capture(ctx);
     let pointer = hover::HoverPointer {
-        at: facts.pointer_hover(),
-        press_origin: facts.pointer_press_origin(),
+        at: facts.pointer_hover().map(Into::into),
+        press_origin: facts.pointer_press_origin().map(Into::into),
     };
     host.tick_inner(app, pointer, Instant::now());
     if app.lsp_session().is_some_and(|session| session.hover_waiting()) {

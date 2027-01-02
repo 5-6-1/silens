@@ -78,8 +78,8 @@ pub(crate) fn popup_action(
     let hover = matches!(popup.as_ref().map(|p| &p.kind), Some(PopupKind::Hover));
     if hover {
         let pointer = crate::lsp::hover::HoverPointer {
-            at: input.pointer_hover(),
-            press_origin: input.pointer_press_origin(),
+            at: input.pointer_hover().map(Into::into),
+            press_origin: input.pointer_press_origin().map(Into::into),
         };
         if pointer.holds(hover_card) {
             // The reader is working inside the card (resting on it, clicking, or dragging a

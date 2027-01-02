@@ -34,12 +34,12 @@ impl Page {
         let double = facts.pointer_double_click();
         let triple = facts.pointer_triple_click();
         let shift = facts.modifiers().shift;
-        let point = facts.pointer_interact_pos();
+        let point = facts.pointer_interact_pos().map(Into::into);
         let down = facts.pointer_any_down();
         // Where the button went down, not where the finger is now: a press and a move can
         // arrive in the same frame, and then the anchor would land on the character the
         // reader dragged onto rather than the one they started from.
-        let press = facts.pointer_press_origin();
+        let press = facts.pointer_press_origin().map(Into::into);
         let Some(point) = point else {
             self.dragging &= !released;
             return;

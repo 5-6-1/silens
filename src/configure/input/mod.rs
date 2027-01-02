@@ -5,9 +5,13 @@
 
 mod egui_bridge;
 mod event;
+mod geometry;
 mod key;
 mod modifiers;
+mod snapshot;
 
 pub(crate) use event::{InputEvent, MouseWheelUnit, PointerButton};
+pub(crate) use geometry::{Point, Vector};
 pub(crate) use key::Key;
 pub(crate) use modifiers::Modifiers;
+pub(crate) use snapshot::InputSnapshot;

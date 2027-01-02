@@ -13,7 +13,7 @@ impl App {
         // A stall is a gap between frames, so it is noted before anything else in the frame runs.
         let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
         let (held, size) = (facts.pointer_any_down(), facts.viewport_size());
-        self.stalls.note(held, crate::text::window_edges::resizing(), size);
+        self.stalls.note(held, crate::text::window_edges::resizing(), size.into());
         // The heartbeat asks a different question: while a resize keeps asking for frames, does
         // the UI thread keep reaching them, and does a second thread stay alive meanwhile?
         self.watch.tick(size.x, size.y);
@@ -57,10 +57,11 @@ impl App {
         // must not keep it awake, so this needs movement as well as proximity.
         let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
         let pointer = facts.pointer_hover();
-        let moving = facts.pointer_delta() != egui::Vec2::ZERO;
+        let moving = facts.pointer_delta() != crate::configure::input::Vector::ZERO;
         if moving
-            && pointer
-                .is_some_and(|at| crate::text::window_edges::near_edge(at, ui.ctx().content_rect()))
+            && pointer.is_some_and(|at| {
+                crate::text::window_edges::near_edge(at.into(), ui.ctx().content_rect())
+            })
         {
             ui.ctx().request_repaint();
         }

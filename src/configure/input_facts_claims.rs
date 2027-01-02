@@ -1,21 +1,19 @@
 //! Event claims made through the shared input facts: key queries, swallowing and clipboard.
 
-use egui::{Event, Key, Modifiers};
-
-use super::InputFacts;
+use super::{Backend, InputFacts};
 use crate::configure::input::InputEvent;
 
 impl InputFacts<'_> {
     /// Whether a key press arrived this frame, matching egui's `key_pressed`.
     pub(crate) fn pressed(&self, key: impl Into<crate::configure::input::Key>) -> bool {
         let key = key.into();
-        self.events.borrow().iter().any(|event| {
+        self.events().iter().any(|event| {
             matches!(event, InputEvent::Key { key: pressed_key, pressed: true, .. } if *pressed_key == key)
         })
     }
 
     pub(crate) fn any_event(&self, matches: impl FnMut(&InputEvent) -> bool) -> bool {
-        self.events.borrow().iter().any(matches)
+        self.events().iter().any(matches)
     }
 
     /// Whether Helix insert mode sent its Ctrl-x completion chord as a cut event.
@@ -76,7 +74,7 @@ impl InputFacts<'_> {
 
     /// Drop the keys and text a non-editable page cannot take, answering whether any arrived.
     pub(crate) fn swallow_read_only_typing(&self) -> bool {
-        let before = self.events.borrow().len();
+        let before = self.events().len();
         self.retain(|event| {
             let typed = match event {
                 InputEvent::Text(text) => !text.is_empty(),
@@ -94,7 +92,7 @@ impl InputFacts<'_> {
             };
             !typed
         });
-        self.events.borrow().len() != before
+        self.events().len() != before
     }
 
     /// Drop the cut event Helix insert mode sends as its completion chord.
@@ -114,12 +112,10 @@ impl InputFacts<'_> {
     pub(crate) fn consume(&self, key: impl Into<crate::configure::input::Key>) {
         let key = key.into();
         let neutral_modifiers = self.modifiers();
-        let modifiers = self.ctx.input(|input| input.modifiers);
-        let egui_key: Key = key.into();
-        self.events.borrow_mut().retain(|event| !claimed_press(event, neutral_modifiers, key));
-        self.ctx.input_mut(|input| {
-            input.consume_key(modifiers, egui_key);
-        });
+        self.retain(|event| !claimed_press(event, neutral_modifiers, key));
+        let modifiers: egui::Modifiers = neutral_modifiers.into();
+        let egui_key: egui::Key = key.into();
+        self.backend.consume_key(modifiers, egui_key);
     }
 
     /// Take one formatting chord and the character it would have typed out of the frame.
@@ -132,22 +128,31 @@ impl InputFacts<'_> {
     ) -> bool {
         let neutral_modifiers = modifiers.into();
         let neutral_key = key.into();
-        let modifiers: Modifiers = neutral_modifiers.into();
-        let key: Key = neutral_key.into();
-        let Some(typed) = self.ctx.input_mut(|input| {
-            if !input.consume_key(modifiers, key) {
-                return None;
+        let typed = match &self.backend {
+            Backend::Egui { .. } => {
+                let modifiers: egui::Modifiers = neutral_modifiers.into();
+                let key: egui::Key = neutral_key.into();
+                let Some(typed) = self.backend.consume_chord(modifiers, key) else {
+                    return false;
+                };
+                typed
             }
-            let typed = input.events.iter().find_map(|event| match event {
-                Event::Text(text) if text.eq_ignore_ascii_case(key.name()) => Some(text.clone()),
-                _ => None,
-            });
-            if let Some(typed) = &typed {
-                input.events.retain(|event| !matches!(event, Event::Text(text) if text == typed));
+            Backend::Neutral => {
+                let state = self.state.borrow();
+                if !state
+                    .events
+                    .iter()
+                    .any(|event| claimed_press(event, neutral_modifiers, neutral_key))
+                {
+                    return false;
+                }
+                state.events.iter().find_map(|event| match event {
+                    InputEvent::Text(text) if text.eq_ignore_ascii_case(neutral_key.name()) => {
+                        Some(text.clone())
+                    }
+                    _ => None,
+                })
             }
-            Some(typed)
-        }) else {
-            return false;
         };
         self.retain(|event| {
             !claimed_press(event, neutral_modifiers, neutral_key)
@@ -162,38 +167,19 @@ impl InputFacts<'_> {
     /// while filtering cannot collect the same event twice; the frontend then drops exactly the
     /// raw events that were refused there.
     pub(crate) fn retain(&self, mut keep: impl FnMut(&InputEvent) -> bool) {
-        let mut refused: Vec<Event> = Vec::new();
-        {
-            let mut events = self.events.borrow_mut();
-            let mut source = self.source_events.borrow_mut();
-            let mut kept_events = Vec::with_capacity(events.len());
-            let mut kept_source = Vec::with_capacity(source.len());
-            for (event, original) in events.drain(..).zip(source.drain(..)) {
-                if keep(&event) {
-                    kept_events.push(event);
-                    kept_source.push(original);
-                } else {
-                    refused.push(original);
-                }
-            }
-            *events = kept_events;
-            *source = kept_source;
-        }
-        if refused.is_empty() {
-            return;
-        }
-        self.ctx.input_mut(|input| {
-            for event in &refused {
-                if let Some(at) = input.events.iter().position(|kept| kept == event) {
-                    input.events.remove(at);
-                }
-            }
-        });
+        let refused = {
+            let mut state = self.state.borrow_mut();
+            self.backend.retain(&mut state.events, &mut keep)
+        };
+        self.backend.forget(&refused);
     }
 
-    /// Put text on the system clipboard through the context the facts came from.
+    /// Put text on the system clipboard through the frontend the facts came from.
     pub(crate) fn copy_text(&self, text: String) {
-        self.ctx.copy_text(text);
+        match &self.backend {
+            Backend::Egui { ctx, .. } => ctx.copy_text(text),
+            Backend::Neutral => self.copied.borrow_mut().push(text),
+        }
     }
 }
 

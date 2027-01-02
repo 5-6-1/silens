@@ -2,7 +2,31 @@
 //!
 //! This adapter disappears together with egui once the CPUI frontend is the only one left.
 
-use super::{InputEvent, Key, Modifiers, MouseWheelUnit, PointerButton};
+use super::{InputEvent, Key, Modifiers, MouseWheelUnit, Point, PointerButton, Vector};
+
+impl From<egui::Pos2> for Point {
+    fn from(point: egui::Pos2) -> Self {
+        Self { x: point.x, y: point.y }
+    }
+}
+
+impl From<Point> for egui::Pos2 {
+    fn from(point: Point) -> Self {
+        Self { x: point.x, y: point.y }
+    }
+}
+
+impl From<egui::Vec2> for Vector {
+    fn from(vector: egui::Vec2) -> Self {
+        Self { x: vector.x, y: vector.y }
+    }
+}
+
+impl From<Vector> for egui::Vec2 {
+    fn from(vector: Vector) -> Self {
+        Self { x: vector.x, y: vector.y }
+    }
+}
 
 impl InputEvent {
     /// Reduce an egui event to the neutral input vocabulary, when the editing layers care about it.

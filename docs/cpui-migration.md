@@ -101,10 +101,16 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   `confirm`）不再接触 `egui::Context`；`poll_pointer` 去掉未用参数。原有 2004 个测试加
   `shell_port` 守卫测试（共 2005 通过、2 忽略）与
   `clippy --all-targets -- -D warnings` 通过，大文件加载单测在默认上下文中显式捕获输入事实。
-- 下一步：`InputFacts` 的快照采集与认领回写仍绑定 `egui::Context`，大文件加载调用处还需
-  显式捕获事实。先把输入事实拆成中性快照 + 认领后端（egui 后端保留原语义，CPUI 后端只
-  操作中性队列），再按真实帧顺序抽取 CPUI 可直接消费的命令边界，并逐配置提供
-  `cpui_render` 实现。
+- 输入事实拆成中性快照 + 认领后端：`src/configure/input/{geometry,snapshot}.rs` 定义
+  `Point`/`Vector`/`InputSnapshot`；`InputFacts` 改为用 `RefCell<InputSnapshot>` 持有
+  全部指针、滚轮、时间与焦点事实，`src/configure/input_facts_backend.rs` 的 `Backend`
+  分 egui（保留 raw 队列与 `consume_key` 语义）与中性（只过滤快照并把复制文本收进缓冲）
+  两种；新增 `InputFacts::from_snapshot` 与 `take_copied_text`，egui 几何转换只留在
+  `egui_bridge.rs`，所有消费者改收中性 `Point`/`Vector`。守卫测试同步更新并豁免后端
+  文件，另加 4 个中性路径单测；全量测试 2009 通过（另 2 个忽略）、9 个集成测试通过，
+  `cargo fmt --check` 与 `clippy --all-targets -- -D warnings` 通过。
+- 下一步：让 CPUI 前端按帧采集 `InputSnapshot` 并接上 `take_copied_text` 的剪贴板，
+  再按真实帧顺序抽取 CPUI 可直接消费的命令边界，并逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

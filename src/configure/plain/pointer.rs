@@ -44,7 +44,7 @@ pub(crate) fn pointer(
     let down = response.is_pointer_button_down_on() && input.pointer_primary_down();
     // Over text the pointer is an I-beam; the gutter is not text, and a drag keeps it while held.
     let held = session.text_drag;
-    let pointer = input.pointer_interact_pos().or(input.pointer_latest_pos());
+    let pointer = input.pointer_interact_pos().or(input.pointer_latest_pos()).map(Into::into);
     // Geometry, not hover bookkeeping: `contains_pointer` blinks false for a frame after release.
     let over_the_text = pointer.is_some_and(|at| canvas.clip.contains(at) && at.x >= canvas.gutter);
     let pressed = input.pointer_primary_pressed();

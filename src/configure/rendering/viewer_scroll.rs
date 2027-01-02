@@ -111,8 +111,9 @@ pub(crate) fn draw(
         if response.dragged() || response.hovered() { theme::text2() } else { theme::text3() };
     painter.rect_filled(thumb, (width - 2.0).max(2.0) * 0.5, colour);
 
-    let Some(pointer) =
-        crate::configure::input_facts::InputFacts::capture(ui.ctx()).pointer_interact_pos()
+    let Some(pointer) = crate::configure::input_facts::InputFacts::capture(ui.ctx())
+        .pointer_interact_pos()
+        .map(egui::Pos2::from)
     else {
         return Drag::None;
     };

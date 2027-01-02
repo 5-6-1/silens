@@ -188,7 +188,7 @@ pub(super) fn dropdown(
     if memory.open == Some(owner)
         && !clicked_button
         && input.pointer_any_click()
-        && !input.pointer_interact_pos().is_some_and(|pos| popup_rect.contains(pos))
+        && !input.pointer_interact_pos().is_some_and(|pos| popup_rect.contains(pos.into()))
     {
         memory.open = None;
     }

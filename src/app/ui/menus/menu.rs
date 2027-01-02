@@ -230,7 +230,7 @@ impl App {
         // Open while in use; Escape, a click outside, or a pick closes it.
         self.show_settings_menu = if let Some(inner) = &popup {
             let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-            let pointer = facts.pointer_interact_pos().unwrap_or(egui::Pos2::ZERO);
+            let pointer = facts.pointer_interact_pos().map_or(egui::Pos2::ZERO, Into::into);
             let inside = inner.response.rect.union(gear.rect).contains(pointer);
             let escaped = facts.pressed(egui::Key::Escape);
             let clicked_out = facts.pointer_any_click() && !inside;
@@ -313,7 +313,7 @@ impl App {
         // Open while in use; Escape, a click outside, or a pick closes it.
         self.show_config = if let Some(inner) = &popup {
             let facts = crate::configure::input_facts::InputFacts::capture(ui.ctx());
-            let pointer = facts.pointer_interact_pos().unwrap_or(egui::Pos2::ZERO);
+            let pointer = facts.pointer_interact_pos().map_or(egui::Pos2::ZERO, Into::into);
             let inside = inner.response.rect.union(button.rect).contains(pointer)
                 || ((sheet_was_open || self.lsp.sheet_open)
                     && self.lsp.sheet_rect.contains(pointer));
