@@ -81,6 +81,9 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   `impl Into<Modifiers>`/`impl Into<Key>`；`InputFacts::modifiers()` 返回中性 `Modifiers`，
   `InputFacts::pressed()` 接受任意可转为中性 `Key` 的键。现有 2004 个测试（另 2 个忽略）
   与 `clippy --all-targets -- -D warnings` 全部通过。
+- `InputFacts` 的键位认领接口同步中性化：`consume`、`drop_pressed_key`、`consume_chord`
+  接受 `impl Into<configure::input::{Key, Modifiers}>`，内部再桥接到 egui 的
+  `consume_key`；架构守卫测试已更新为检查新签名。
 - 下一步：继续把 `InputFacts` 其余 egui 接口（`consume`、`drop_pressed_key`、
   `consume_chord` 以及事件快照 `Event`）改为中性输入事件/词汇，随后把命令参数与 GUI
   状态从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。

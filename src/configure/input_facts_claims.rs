@@ -84,14 +84,16 @@ impl InputFacts<'_> {
     }
 
     /// Drop every press of `key`, whatever chord it was part of.
-    pub(crate) fn drop_pressed_key(&self, key: Key) {
+    pub(crate) fn drop_pressed_key(&self, key: impl Into<crate::configure::input::Key>) {
+        let key: Key = key.into().into();
         self.retain(|event| {
             !matches!(event, Event::Key { key: pressed, pressed: true, .. } if *pressed == key)
         });
     }
 
     /// Consume one key chord the language layer claimed, as egui's `consume_key` would.
-    pub(crate) fn consume(&self, key: Key) {
+    pub(crate) fn consume(&self, key: impl Into<crate::configure::input::Key>) {
+        let key: Key = key.into().into();
         let modifiers = self.ctx.input(|input| input.modifiers);
         self.events.borrow_mut().retain(|event| !claimed_press(event, modifiers, key));
         self.ctx.input_mut(|input| {
@@ -103,7 +105,12 @@ impl InputFacts<'_> {
     ///
     /// Returns whether the chord was there. The typed character is found after the key press has
     /// been consumed, the same way the formatting layer always removed it.
-    pub(crate) fn consume_chord(&self, modifiers: Modifiers, key: Key) -> bool {
+    pub(crate) fn consume_chord(
+        &self, modifiers: impl Into<crate::configure::input::Modifiers>,
+        key: impl Into<crate::configure::input::Key>,
+    ) -> bool {
+        let modifiers: Modifiers = modifiers.into().into();
+        let key: Key = key.into().into();
         let Some(typed) = self.ctx.input_mut(|input| {
             if !input.consume_key(modifiers, key) {
                 return None;

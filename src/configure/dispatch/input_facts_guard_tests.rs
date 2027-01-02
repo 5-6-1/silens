@@ -15,7 +15,8 @@ fn language_input_layers_read_the_shared_input_facts() {
         "the retained snapshot follows every claim the facts apply to the context"
     );
     assert!(
-        claims.contains("pub(crate) fn consume(&self, key: Key)")
+        claims
+            .contains("pub(crate) fn consume(&self, key: impl Into<crate::configure::input::Key>)")
             && claims.contains("pub(crate) fn swallow_editing(&self)"),
         "every event claim lives in the shared facts"
     );
