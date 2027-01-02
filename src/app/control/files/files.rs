@@ -162,14 +162,10 @@ impl App {
                         if forced && let Some(state) = self.state.get_mut(self.active) {
                             state.file.forced_read_only = ForcedReadOnly::Large;
                         }
-                        if self.tabs[self.active].size() >= crate::READ_ONLY_BYTES
-                            && !binary_page
-                            && self.settings.auto_load_large
-                            && let Some(state) = self.state.get_mut(self.active)
-                            && state.file.readonly != Some(true)
-                        {
-                            state.view.pending_load = Some(std::time::Instant::now());
-                        }
+                        // The automatic read goes through the same guarded, per-tab ask as the
+                        // command channel: the settings, the large-file guard and the load budget
+                        // all decide whether it applies.
+                        self.want_load(self.active);
                         self.ensure_side();
                         self.force_mode();
                         self.last_active = Some(self.active);

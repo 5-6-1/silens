@@ -235,7 +235,7 @@ impl crate::App {
         let Some(size) = self.tabs.get(tab).map(crate::Document::size) else {
             return;
         };
-        if size < crate::READ_ONLY_BYTES {
+        if !super::load_guard::automatic(size) {
             return;
         }
         let Some(state) = self.state.get_mut(tab) else {

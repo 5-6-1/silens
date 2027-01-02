@@ -28,6 +28,8 @@ pub(crate) mod folder_replace;
 pub(crate) mod folder_search;
 #[path = "files/gpu.rs"]
 pub(crate) mod gpu;
+#[path = "state/load_guard.rs"]
+pub(crate) mod load_guard;
 pub(crate) use crate::job;
 #[path = "state/load_stream.rs"]
 pub(crate) mod load_stream;

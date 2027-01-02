@@ -16,7 +16,7 @@ impl Render for PlainRender {
         // The shell never calls this: `wants_text_body` answers true, so it draws the text body.
     }
 
-    fn wants_text_body(&self, _editable: bool) -> bool {
+    fn wants_text_body(&self, _editable: bool, _bytes: u64) -> bool {
         true
     }
 }

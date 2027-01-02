@@ -14,7 +14,7 @@ pub trait Render {
 
     /// Whether this renderer's body is the shared text view for this frame, so the shell gathers
     /// the document and state before asking it to paint.
-    fn wants_text_body(&self, _editable: bool) -> bool {
+    fn wants_text_body(&self, _editable: bool, _bytes: u64) -> bool {
         false
     }
 

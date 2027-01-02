@@ -12,6 +12,9 @@ pub(crate) use super::plain::{Doc, TextEdit};
 
 include!("children.rs");
 
+/// Markdown sources above this many bytes draw as text when they are only being read.
+const PAGE_BUDGET_BYTES: u64 = 1024 * 1024;
+
 pub struct MarkdownRender {
     /// The link dialog, while it is up. It belongs to this tab's configuration session.
     pub(super) link_ask: Option<side::LinkAsk>,
@@ -77,8 +80,8 @@ impl Render for MarkdownRender {
         self.page.wants_layout()
     }
 
-    fn wants_text_body(&self, editable: bool) -> bool {
-        editable
+    fn wants_text_body(&self, editable: bool, bytes: u64) -> bool {
+        editable || bytes > PAGE_BUDGET_BYTES
     }
 
     fn overlays(
@@ -328,6 +331,9 @@ pub use self::configure::MarkdownConfigure;
 #[cfg(test)]
 #[path = "frame/page_cursor_tests.rs"]
 mod cursor_tests;
+#[cfg(test)]
+#[path = "frame/large_tests.rs"]
+mod large_tests;
 #[cfg(test)]
 #[path = "frame/page_link_tests.rs"]
 mod link_tests;

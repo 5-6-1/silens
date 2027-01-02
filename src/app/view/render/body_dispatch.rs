@@ -21,12 +21,16 @@ impl App {
         let index = self.active;
         self.ensure_instance_for(index);
         let editable = matches!(self.mode, crate::Mode::Edit) && self.editable();
+        let bytes = self.tabs.get(index).map_or(0, |doc| doc.size());
         let (wants_text, wants_form) = self
             .state
             .get(index)
             .and_then(|state| state.instance.as_ref())
             .map(|instance| {
-                (instance.render.wants_text_body(editable), instance.render.wants_conf_form())
+                (
+                    instance.render.wants_text_body(editable, bytes),
+                    instance.render.wants_conf_form(),
+                )
             })
             .unwrap_or((false, false));
         if wants_text {
