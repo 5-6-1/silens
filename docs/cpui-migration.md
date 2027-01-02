@@ -107,3 +107,25 @@
   重新跑 mem-bench 与手感验收。
 - 组件更换建议持续记录在 `docs/cpui-component-suggestions.md`；凡是会改变视觉或交互的替换，
   必须等用户批准后再动手。
+
+### 里程碑 2：菜单栏、快捷键与未保存确认（2027-01-02）
+
+- 新增 `src/cpui_ui/menu.rs`：`cpui::actions!` 定义 `ShellAction`，`Keymap` 绑定
+  `mod-n/o/s/shift-s/w/q/z/shift-z/y`；菜单栏含文件（新建、打开文件/文件夹、保存、另存为、
+  关闭标签、退出）、编辑（撤销、重做）、视图（自动折行，带勾选态）。执行时直接调用现有核心
+  命令（`new_untitled`、`open`、`run(Op::Save)`、`save_as`、`request_close`、`undo_in_model`、
+  `body_wrap`/视图设置），剪贴板、查找、跳转、设置、重命名仍留给 egui 壳层（CPUI 面板尚未移植）。
+- `src/cpui_ui/shell.rs` 新增「有未保存的修改」对话框：复用现有 i18n 文案与 `pending_targets`，
+  关闭标签/退出时支持保存、不保存、取消；保存走 `save_tab`/`save_all_dirty`，不保存时调用
+  `forget_backup` 并清脏标记。`close_requested` 在存在未保存修改时置 `Pending::Quit` 并返回
+  `false`，由该对话框确认后才调用 `shutdown`（LSP shutdown、`backup_force`、`persist`）并
+  `ui.quit()`；无修改时直接释放资源关闭。
+- 真实窗口冒烟（debug，`SILENS_UI=cpui`，CUA）：菜单栏/三个菜单与条目正确渲染；`文件→新建`
+  出现未命名标签；Ctrl+W 弹出关闭标签确认，点「不保存」后标签关闭；Ctrl+N 后点系统关闭按钮
+  弹出「关闭窗口」确认且窗口保持打开，点「不保存」后进程退出。窗口启动后 Working Set
+  ≈ 45.0 MiB、Private ≈ 24.8 MiB（未加载编辑缓冲的只读预览状态，仅作冒烟记录）。
+- 质量门：`cargo fmt`、`cargo clippy --all-targets -- -D warnings` 通过；
+  `cargo test --bin silens`：2001 passed / 0 failed / 2 ignored。
+- 下一步：编辑交互（键盘/IME/选区/复制粘贴/右键）与可写正文视图；查找/跳转与设置面板；
+  侧栏/大纲/终端、命令面板、LSP 浮窗、文件对话框、控制服务器唤醒、无障碍；全部迁完后移除
+  egui/eframe 并重新跑 mem-bench 与手感验收。

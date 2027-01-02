@@ -3,6 +3,7 @@
 //! `SILENS_UI=cpui` starts this shell instead of running eframe; everything else in the process
 //! (document model, settings, LSP host, backups) is the existing `App`.
 
+mod menu;
 mod shell;
 mod theme;
 
@@ -20,6 +21,13 @@ pub(crate) fn run(app: crate::App) {
     }
 }
 
+/// Releases the resources the process owns before the CPUI window goes away.
+pub(crate) fn shutdown(app: &mut crate::App) {
+    app.lsp.shutdown();
+    app.backup_force();
+    app.persist();
+}
+
 /// Bridges CPUI's `App` callbacks onto silens's existing application object.
 pub(crate) struct CpuiApp {
     pub(crate) app: crate::App,
@@ -31,9 +39,11 @@ impl cpui::App for CpuiApp {
     }
 
     fn close_requested(&mut self, _window: Window) -> bool {
-        self.app.lsp.shutdown();
-        self.app.backup_force();
-        self.app.persist();
+        if self.app.any_dirty() {
+            self.app.pending = Some(crate::Pending::Quit);
+            return false;
+        }
+        shutdown(&mut self.app);
         true
     }
 }
