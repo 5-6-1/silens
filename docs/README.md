@@ -19,6 +19,8 @@
 | [helix-model.md](helix-model.md) | hx 25.07.1 本身的行为（读源码与实测） | 发现 hx 行为与记录不符时 |
 | [helix-parity.md](helix-parity.md) | silens 抄了 hx 什么、哪里有意不同、哪里未做 | 增删 Helix 键位或提示行部件时 |
 | [bench-baseline.md](bench-baseline.md) | 一组历史性能测量及复测方法 | 需要新的性能基线时 |
+| [memory.md](memory.md) | 内存量化方法、对手对比、LSP 整树复测与严格目标评估 | 内存方案、测量数据或渲染器约束变化时 |
+| [editor-strategies.md](editor-strategies.md) | 五家编辑器（Winc 为重点）的 UI、手感、字体与内存策略对照及实测数据 | 对手版本变化或补充实测时 |
 | [dependencies.md](dependencies.md) | 用了哪些 crate、为什么、有什么代价 | 增删依赖或调整 feature 时 |
 | [decisions/](decisions/README.md) | 某个取舍为什么这样定 | 不可逆决策，一条一个文件 |
 | [themes/](themes/dracula.conf) | 主题包字段与示例 | 调色板字段变化时 |

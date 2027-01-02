@@ -227,4 +227,5 @@ target\mem-bench\summarize.exe lsp.tsv lsp_summary.md
 重新生成的样本与旧样本同名、同大小（json-4mb.json 相差 1 字节）。ochrepad 不认 `APPDATA`
 环境变量，每次运行会重置真实的 `%APPDATA%\ochrepad` 配置，详见 `scripts/mem-bench/README.md`。
 
-相关：[架构说明](architecture.md)、[性能基线](bench-baseline.md)。
+相关：[架构说明](architecture.md)、[性能基线](bench-baseline.md)、
+[五家编辑器 UI 与内存策略对照](editor-strategies.md)。
