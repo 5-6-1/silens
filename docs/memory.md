@@ -286,6 +286,34 @@ winc 441.6、ochrepad 773.8。silens 与 lite/winc 的整树差约 418–429 MiB
    子进程 414–427 MiB 是整树大头，其次是主进程字体/egui 基线；进一步优化需同时看 RA 启动
    参数与主进程字体/窗口基线。
 
+### 分项优化清单与预期效果（2027-01-02，除注明外均未实施）
+
+基线为 software LSP off 3 轮中位：idle 110.2、open_100mb 132.7、markdown 131.3 MiB。
+software 空窗口稳态 `SILENS_MEM_FACTS` 单次日志 117.5 MB（112.2 MiB），其中进程进入
+12.65 MiB、egui/shell 上下文 2.83、字体安装 60.78（13 个 face 原始 54.25 MiB = 56,889,340 B，
+解析/缓存约 6.5）、窗口/GDI/USER/表面 12.40、像素缓冲 12.23（两份 6.10）、首帧后
+egui/纹理/布局 11.33；首帧瞬时 +26.1 MiB。字体原始字节：msyh.ttc 19,704,352 B（18.79 MiB）、
+msyhbd.ttc 16,883,552 B（16.10）、malgun.ttf 13,459,196 B（12.84）、malgunbd.ttf 12,600,392 B
+（约 12.01）、其余 9 个 face 约 6.5；CJK 主字重 + CJK 粗体 + Hangul 原始字节约占 88%。
+
+| 方向 | 做法 | 预期 Private 节省 | 预期效果（估算） | 前提 / 风险 |
+|---|---|---:|---|---|
+| ① 去掉软件像素缓冲重复 | `software_shell.rs:100` 的 `self.pixels` 与 `software_present.rs:15-37` surface 之间省掉一份整屏缓冲与 BGRA→RRGGBB blit，直接渲染进呈现缓冲 | 约 6.10 MiB（稳定态） | 叠加②后 idle 约 69–74 MiB | 低–中风险；需要 `softbuffer`/呈现接口配合 |
+| ② 按语言懒加载字体 | Hangul/CJK bold 等粗体与次要脸首次用到再读；先保留 CJK 常规与拉丁常规 | 约 24–35 MiB（CJK bold 与 Hangul 原始共 30.34 MiB 加解析开销） | 单独 idle 约 75–80 MiB | 需验收中文粗体、韩文与语言菜单显示 |
+| ③ 稀疏映射检查点 | 参照 Winc `large.rs` 每 64 行/64 KiB 的检查点，替代 100 MB 文件中约 1,248,305 行的完整索引 | 约 9.4 MiB（100 MB 场景） | 100 MB 叠加①②后约 82–87 MiB | 需改动 `mapped.rs` 索引结构，均测在内存与查找速度间取舍 |
+| ④ 自动完整载入阈值收紧 | `AUTO_LOAD_BYTES` 64 MiB → 16 MiB，对齐 Winc 的 `LARGE_FILE = 16 MiB` | 仅影响 16–64 MiB 文件 | 未实测 | `load_guard_tests` 同步调整；16–64 MB 编辑前需要手动载入 |
+| ⑤ 磁盘驻留分块编辑 | Winc 式 LargeText：原文留磁盘，按 128 KiB 块读、行索引检查点；替代 1–32 MiB 整篇 rope | 10 MB 约 15–25 MiB | 叠加后 open_10mb 约 80–95 MiB | 成本高，牵动编辑器存储层 |
+| ⑥ 字体共享/mmap | 不再整份 `fs::read` 进 `FontData::from_owned`，改 mmap 或共享底层字体 | 视实现约 40–54 MiB Private，Working Set 未证明 | 不确定 | 需要改 vendored `epaint`/字体后端，不优先 |
+| ⑦ egui 缓存清理 | 清理首帧后 egui 保留的纹理/布局缓存 | 约 3–8 MiB | 局部 | 治标，不解决窗口与字体大头 |
+| ⑧ 更换 UI/呈现栈 | egui+eframe(wgpu/glow)+softbuffer → CPUI 0.5.0 轻量即时模式 CPU UI | 目标整机 tens-of-MB 级（待实测） | 从根上移除 egui/GPU 栈，并给 D3D12 之外的默认路径 | 正在进行的长期重构，见 `docs/cpui-migration.md` |
+
+其他：LSP 整树（software，`--lsp both`）544.0 MiB = 主进程约 117.5 MiB + 子进程约 424–437 MiB
+（rust-analyzer 414.5–427.3、rustup 2.8、conhost 1.2、两个 proc-macro-srv 各 2.9），子进程与
+winc（约 430.2）、lite（约 430.4）同级；主进程降下来后整树才可能低于 winc 441.6。
+
+真机约束：当前窗口 1150×1390@200%，CPUI 官网的 28 MB 空闲数据是 800×600，不能直接套用；
+CPUI 路线的目标是接近 Winc/lite 的整机区间，具体值以 `scripts/mem-bench` 复测为准。
+
 ## 复现
 
 ```powershell
