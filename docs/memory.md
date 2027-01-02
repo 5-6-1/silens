@@ -1,7 +1,7 @@
 # 内存占用：量化、对手对比与策略
 
-测量日期 2027-01-02；数值单位 MiB。本文只记录方法与结论，脚本与原始日志在仓库外的
-`.dsh-tools/mem_monitor/`（未入库）。
+测量日期 2027-01-02；数值单位 MiB。本文记录方法与结论；采样脚本已入库在
+`scripts/mem-bench/`，原始 TSV 与生成的样本留在仓库外的本地临时目录。
 
 ## 测量方法
 
@@ -131,10 +131,18 @@ ochrepad 777。idetea 的 rust-analyzer 只占 24 MiB，与其他四家约 430 M
 ## 复现
 
 ```powershell
-# 采样（仓库外工具，std-only Rust，未入库；可用 rustc --edition 2024 -O mem_monitor.rs 重建）
-.dsh-tools\mem_monitor\mem_monitor.exe --editors silens --scenarios idle,open_1mb,open_10mb,open_100mb,code_8mb_rs,json_4mb_json,longline_4mb_txt,markdown_2mb_md,table_2mb_csv --lsp off --reps 3 --out after.tsv --log after_runs.tsv
-# 汇总
-.dsh-tools\mem_monitor\summarize.exe after.tsv after_summary.md
+# 构建三个 std-only、单文件的工具（fixtures / mem_monitor / summarize，见 scripts/mem-bench/README.md）
+rustc --edition 2024 -O scripts\mem-bench\mem_monitor.rs -o target\mem-bench\mem_monitor.exe
+rustc --edition 2024 -O scripts\mem-bench\summarize.rs -o target\mem-bench\summarize.exe
+rustc --edition 2024 -O scripts\mem-bench\fixtures.rs -o target\mem-bench\fixtures.exe
+# 采样与汇总（--data / --apps-src 指向样本目录与对手便携副本目录，见 README）
+target\mem-bench\mem_monitor.exe --editors silens --scenarios idle,open_1mb,open_10mb,open_100mb,code_8mb_rs,json_4mb_json,longline_4mb_txt,markdown_2mb_md,table_2mb_csv --lsp off --reps 3 --out after.tsv --log after_runs.tsv
+target\mem-bench\summarize.exe after.tsv after_summary.md
 ```
+
+上一轮实测使用的样本在 `%TEMP%\editor-fair-bench\work\data`、对手便携副本在
+`%TEMP%\editor-fair-bench\apps`（经 `--data` / `--apps-src` 传入）。用 `fixtures.exe`
+重新生成的样本与旧样本同名、同大小（json-4mb.json 相差 1 字节）。ochrepad 不认 `APPDATA`
+环境变量，每次运行会重置真实的 `%APPDATA%\ochrepad` 配置，详见 `scripts/mem-bench/README.md`。
 
 相关：[架构说明](architecture.md)、[性能基线](bench-baseline.md)。
