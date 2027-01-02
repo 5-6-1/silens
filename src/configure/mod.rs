@@ -186,7 +186,7 @@ pub use traits::{Identity, Render, RenderConfigure};
 #[path = "dispatch/cpui.rs"]
 mod cpui;
 #[cfg(feature = "cpui")]
-pub(crate) use cpui::CpuiRender;
+pub(crate) use cpui::{CpuiPalette, CpuiRender, CpuiSyntax};
 
 #[path = "dispatch/value.rs"]
 mod value;

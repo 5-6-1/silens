@@ -12,10 +12,48 @@
 
 use std::ops::Range;
 
-use cpui::Ui;
+use cpui::{Color, Ui};
 use silens::types::document::Document;
 
-use super::{Cache, Command, Layers, ParameterValues};
+use super::{Command, Layers, ParameterValues};
+
+/// The semantic colours a CPUI renderer draws with, in CPUI's colour type.
+///
+/// The egui [`crate::theme::Palette`] stores `egui::Color32`; this mirror is what a CPUI
+/// renderer receives, so the render contract itself names no egui type.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CpuiPalette {
+    pub(crate) chrome: Color,
+    pub(crate) card: Color,
+    pub(crate) border: Color,
+    pub(crate) border_soft: Color,
+    pub(crate) text: Color,
+    pub(crate) text2: Color,
+    pub(crate) text3: Color,
+    pub(crate) accent: Color,
+    pub(crate) accent_soft: Color,
+    pub(crate) link: Color,
+    pub(crate) selection: Color,
+    pub(crate) hover: Color,
+    pub(crate) pressed: Color,
+    pub(crate) close_hover: Color,
+    pub(crate) line_band: Color,
+    pub(crate) guide: Color,
+    pub(crate) gutter: Color,
+    pub(crate) syntax: CpuiSyntax,
+    pub(crate) error: Color,
+}
+
+/// The syntax-highlighting tokens of [`CpuiPalette`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CpuiSyntax {
+    pub(crate) keyword: Color,
+    pub(crate) string: Color,
+    pub(crate) number: Color,
+    pub(crate) comment: Color,
+    pub(crate) function: Color,
+    pub(crate) kind: Color,
+}
 
 /// What a CPUI renderer may touch for one frame, mirroring [`super::View`] without egui types.
 pub(crate) struct CpuiView<'a> {
@@ -32,8 +70,7 @@ pub(crate) struct CpuiView<'a> {
     pub(crate) source: Option<&'a str>,
     pub(crate) find_advance: (u64, i32),
     pub(crate) query: String,
-    pub(crate) cache: &'a mut Cache,
-    pub(crate) palette: &'a crate::theme::Palette,
+    pub(crate) palette: &'a CpuiPalette,
     pub(crate) caret: usize,
     pub(crate) selection: Option<(usize, usize)>,
     pub(crate) commands: &'a mut Vec<Command>,

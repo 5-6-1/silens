@@ -15,5 +15,8 @@ pub(crate) mod theme_builtin;
 #[allow(clippy::module_inception)]
 pub(crate) mod theme;
 
+#[cfg(feature = "cpui")]
+pub(crate) mod cpui_palette;
+
 /// `crate::theme` used to be the file `theme.rs`, so its names must keep resolving from here.
 pub(crate) use self::theme::*;

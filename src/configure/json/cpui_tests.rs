@@ -1,10 +1,10 @@
 use super::*;
-use crate::configure::{Cache, Command, ParameterValues};
+use crate::configure::{Command, CpuiPalette, ParameterValues};
 
 fn rows_for(value: &serde_json::Value, open: &HashSet<String>) -> Vec<Row> {
     let mut rows = Vec::new();
-    let palette = crate::theme::active();
-    collect(value, "$", None, 0, open, palette, &mut rows);
+    let palette = crate::theme::cpui_palette::from_palette(crate::theme::active());
+    collect(value, "$", None, 0, open, &palette, &mut rows);
     rows
 }
 
@@ -57,8 +57,7 @@ struct Harness {
     doc: Document,
     params: ParameterValues,
     source: String,
-    cache: Cache,
-    palette: &'static Palette,
+    palette: CpuiPalette,
     commands: Vec<Command>,
     scroll_offset: f32,
     scroll_pending: bool,
@@ -66,17 +65,8 @@ struct Harness {
 
 impl cpui::App for Harness {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        let Self {
-            render,
-            doc,
-            params,
-            source,
-            cache,
-            palette,
-            commands,
-            scroll_offset,
-            scroll_pending,
-        } = self;
+        let Self { render, doc, params, source, palette, commands, scroll_offset, scroll_pending } =
+            self;
         let mut view = CpuiView {
             doc,
             width: 800.0,
@@ -90,8 +80,7 @@ impl cpui::App for Harness {
             source: Some(source.as_str()),
             find_advance: (0, 0),
             query: String::new(),
-            cache,
-            palette,
+            palette: &*palette,
             caret: 0,
             selection: None,
             commands,
@@ -108,8 +97,7 @@ fn harness(source: &str) -> Harness {
         doc: Document::untitled(),
         params: ParameterValues::default(),
         source: source.to_owned(),
-        cache: Cache::default(),
-        palette: crate::theme::active(),
+        palette: crate::theme::cpui_palette::from_palette(crate::theme::active()),
         commands: Vec::new(),
         scroll_offset: 0.0,
         scroll_pending: false,

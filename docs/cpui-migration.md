@@ -71,12 +71,12 @@ silens 现有功能、框架与测试。相关实测见 `docs/memory.md`。
   `(row, within-row)` 滚动状态互转。无头测试用 `cpui::Context::frame` + `Offscreen` 真实
   绘制三帧并检查像素变化，另有展开/折叠/超大容器行数单测
   （`src/configure/json/cpui_tests.rs`）。
-- 已知契约债：`CpuiView` 仍带 `&Palette`（其字段为 `egui::Color32`）与 `&mut Cache`
-  （内部为 egui 纹理），并非真正“不依赖 egui 类型”。JSON 渲染器尚未用到 `cache`，但
-  继续迁移前应把调色板换成 CPUI 自有颜色类型、把纹理/缓存下沉到各渲染器自己的 CPUI
-  状态，否则删除 egui 时契约无法存活。
-- 下一步：清理 `CpuiView` 的 egui 类型泄漏，然后按框架真实帧顺序实现 CPUI 宿主/壳层，
-  把 `App` 的命令与输入事实从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
+- 契约已去 egui 类型：`CpuiView.palette` 改为 `&CpuiPalette`（`cpui::Color` 镜像，含 20 个
+  语义色与 6 个语法色），`cache` 字段移除，纹理/缓存由各 CPUI 渲染器自己持有；唯一的
+  双色桥接在 `src/theme/cpui_palette.rs`（egui `Palette` → `CpuiPalette`）。JSON 渲染器
+  改用 `CpuiPalette` 后无头测试通过。
+- 下一步：按框架真实帧顺序实现 CPUI 宿主/壳层（先做输入事实与命令解耦），把 `App`
+  的命令与输入事实从 `egui::Context` 解耦，再逐配置提供 `cpui_render` 实现。
 
 ## 设计模式与架构考量
 

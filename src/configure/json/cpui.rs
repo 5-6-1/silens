@@ -10,10 +10,9 @@ use cpui::{Color, Ui};
 use silens::types::document::{Data, Document};
 
 use super::{MAX_CHILDREN, fingerprint, opens_by_default, parse};
-use crate::configure::CpuiRender;
 use crate::configure::cpui::CpuiView;
+use crate::configure::{CpuiPalette, CpuiRender};
 use crate::i18n::{self, Val};
-use crate::theme::Palette;
 
 /// Height of one flat row at 13 pt; the list scales it with the body size.
 const ROW_BASE: f32 = 22.0;
@@ -89,7 +88,7 @@ impl CpuiRender for JsonCpuiRender {
                 let message =
                     i18n::tf("json-parse-failed", &[("error", Val::Str(error.to_string()))]);
                 ui.column().p(12.0).children(|ui| {
-                    ui.text(message).text_size(13.0).text_color(rgba(palette.error));
+                    ui.text(message).text_size(13.0).text_color(palette.error);
                 });
                 view.reached_end = true;
                 return;
@@ -101,7 +100,7 @@ impl CpuiRender for JsonCpuiRender {
         let mut toggle: Option<String> = None;
         let response = ui.list(rows.len()).row_height(row_height).fill().show(|ui, index| {
             let row = &rows[index];
-            let hover = rgba(palette.hover);
+            let hover = palette.hover;
             let response = ui
                 .row()
                 .fill()
@@ -116,23 +115,23 @@ impl CpuiRender for JsonCpuiRender {
                         RowKind::Container { open, summary } => {
                             ui.text(if *open { "▾" } else { "▸" })
                                 .text_size(small)
-                                .text_color(rgba(palette.text2))
+                                .text_color(palette.text2)
                                 .w(small);
                             if let Some(name) = &row.name {
                                 ui.text(format!("{name}: "))
                                     .text_size(13.0 * scale)
-                                    .text_color(rgba(palette.accent));
+                                    .text_color(palette.accent);
                             }
                             ui.text(summary.as_str())
                                 .text_size(13.0 * scale)
-                                .text_color(rgba(palette.text2));
+                                .text_color(palette.text2);
                         }
                         RowKind::Leaf { text, color } => {
                             ui.text(" ").text_size(small).w(small);
                             if let Some(name) = &row.name {
                                 ui.text(format!("{name}: "))
                                     .text_size(13.0 * scale)
-                                    .text_color(rgba(palette.accent));
+                                    .text_color(palette.accent);
                             }
                             ui.text(text.as_str()).text_size(13.0 * scale).text_color(*color);
                         }
@@ -143,7 +142,7 @@ impl CpuiRender for JsonCpuiRender {
                                 &[("hidden", Val::Num(*hidden as f64))],
                             ))
                             .text_size(small)
-                            .text_color(rgba(palette.text2));
+                            .text_color(palette.text2);
                         }
                     }
                 })
@@ -155,7 +154,7 @@ impl CpuiRender for JsonCpuiRender {
                 let path = row.path.as_str();
                 let value = text.as_str();
                 ui.context_menu(&response).children(|ui| {
-                    ui.text(path).text_size(12.0 * scale).text_color(rgba(palette.text2));
+                    ui.text(path).text_size(12.0 * scale).text_color(palette.text2);
                     if ui.menu_item(i18n::t("json-copy-path")).clicked() {
                         ui.copy_text(path);
                     }
@@ -226,7 +225,7 @@ fn seed_open(value: &serde_json::Value, path: &str, depth: usize, open: &mut Has
 /// Flatten the visible part of `value` into rows, honouring `open` and the child limit.
 fn collect(
     value: &serde_json::Value, path: &str, name: Option<String>, depth: usize,
-    open: &HashSet<String>, palette: &Palette, rows: &mut Vec<Row>,
+    open: &HashSet<String>, palette: &CpuiPalette, rows: &mut Vec<Row>,
 ) {
     let (summary, children) = match value {
         serde_json::Value::Object(map) => (format!("{{{} 项}}", map.len()), map.len()),
@@ -296,22 +295,13 @@ fn collect(
 }
 
 /// Text and colour of a leaf, matching the egui renderer's `leaf_text`.
-fn leaf_display(value: &serde_json::Value, palette: &Palette) -> (String, Color) {
+fn leaf_display(value: &serde_json::Value, palette: &CpuiPalette) -> (String, Color) {
     match value {
-        serde_json::Value::Null => ("null".to_owned(), rgba(palette.text2)),
-        serde_json::Value::Bool(flag) => (flag.to_string(), rgba(palette.accent)),
-        serde_json::Value::Number(number) => (number.to_string(), rgba(palette.text)),
-        serde_json::Value::String(text) => (format!("\"{text}\""), rgba(palette.text2)),
-        other => (other.to_string(), rgba(palette.text)),
-    }
-}
-
-fn rgba(color: egui::Color32) -> Color {
-    Color {
-        r: f32::from(color.r()) / 255.0,
-        g: f32::from(color.g()) / 255.0,
-        b: f32::from(color.b()) / 255.0,
-        a: f32::from(color.a()) / 255.0,
+        serde_json::Value::Null => ("null".to_owned(), palette.text2),
+        serde_json::Value::Bool(flag) => (flag.to_string(), palette.accent),
+        serde_json::Value::Number(number) => (number.to_string(), palette.text),
+        serde_json::Value::String(text) => (format!("\"{text}\""), palette.text2),
+        other => (other.to_string(), palette.text),
     }
 }
 
